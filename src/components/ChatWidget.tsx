@@ -43,6 +43,8 @@ export function ChatWidget() {
   // The greeting is built only when the panel first opens (it depends on the time of day).
   useEffect(() => {
     if (!open) return;
+    // Built on opening, not during render: it depends on the visitor's clock, which the server doesn't know.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (msgs.length === 0) setMsgs([{ id: ++seq, who: "us", a: hello(c, L) }]);
     requestAnimationFrame(() => input.current?.focus());
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps

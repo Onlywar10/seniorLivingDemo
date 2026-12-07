@@ -24,6 +24,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+      // Saved preferences live in localStorage, readable only after mount (no hydration mismatch).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (saved.text) setText(saved.text);
       if (saved.contrast) setContrast(true);
     } catch {}

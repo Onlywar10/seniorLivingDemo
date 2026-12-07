@@ -12,6 +12,8 @@ export function CookieConsent() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     try {
+      // localStorage exists only in the browser, so the banner is decided after mount (no hydration mismatch).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (!localStorage.getItem(KEY)) setShow(true);
     } catch {}
   }, []);
