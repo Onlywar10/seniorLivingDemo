@@ -431,7 +431,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
           ))}
         </div>
         <Help label="Who sees it" align="end">
-          <p><b>Residents:</b> the website shows name, day, time and description only. Residents tap I’ll go on their week page, reply YES or sign up at the desk{noRsvps ? "" : "; families can ask for a seat"}.</p>
+          <p><b>Residents:</b> the website shows name, day, time and description only. Residents tap I’ll go on their week page{noRsvps ? "" : ", reply YES"} or sign up at the desk{noRsvps ? "" : "; families can ask for a seat"}.</p>
           {noRsvps ? <p><b>Families</b> and <b>Public:</b> on the website calendar. Families ask from their weekly message; residents sign up with the activities team.</p> : <>
           <p><b>Families:</b> families reply to the text with how many are coming; the resident says yes first.</p>
           <p><b>Public:</b> anyone can sign up on the website, and each sign-up is a lead for sales.</p></>}

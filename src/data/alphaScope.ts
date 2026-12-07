@@ -28,6 +28,7 @@ const scope = {
 
   "staff.messages": { cut: "simplify", what: "Texts and emails with translation, opt-out, quiet hours, emergency priority, delivery tracking and approval. Target by community and care area only." },
   "staff.messages.interestTargeting": { cut: "hide", what: "Targeting by interest." },
+  "staff.messages.floors": { cut: "hide", what: "Targeting by floor, on Communications and Post (community and care area only)." },
   "staff.messages.familyReplies": { cut: "hide", what: "The family-replies inbox and reply routing." },
   "staff.messages.automatic": { cut: "hide", what: "The Automatic messages count (every automation, and replies handled). Alpha shows Messages sent: posts, the weekly digest, event reminders and alerts." },
 

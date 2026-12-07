@@ -22,7 +22,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Promi
   return (
     <main>
       <PhonesKeys />
-      <div style={{ position: "fixed", top: 12, right: 12, zIndex: 50 }}>
+      <div style={{ position: "fixed", bottom: 12, left: 12, zIndex: 50 }}>
         <ModeSwitch />
       </div>
       {/* Alpha (demo control): only the digest, reminders and alerts, and what else the alpha ships. */}

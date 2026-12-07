@@ -11,6 +11,7 @@ import { addDays, dayName, fromIso, iso, monthName } from "@/lib/clock";
 import { Icon } from "../../Icon";
 import { Auto, Help } from "./Help";
 import { WhereItWent } from "./WhereItWent";
+import { useHidden } from "../../demo/DemoMode";
 
 /** One of today's (or tomorrow's) events that changed. */
 export interface AnnounceEvent { id: string; title: string; day: "Today" | "Tomorrow"; time: string; place: string; booked: number; families: number }
@@ -75,7 +76,9 @@ export function AnnounceForm({ setups, event, card = false, onSent, onClose }: A
   const [drafts, setDrafts] = useState<{ n: number; from: string; text: string } | null>(null);
 
   // Floors differ from one community to the next, so floors are only offered for one community.
-  const audiences = where === "all" ? base.audiences.filter((a) => a.group !== "floor") : base.audiences;
+  // Alpha (demo control): community and care area only, here and on Communications.
+  const noFloors = useHidden("staff.messages.floors");
+  const audiences = where === "all" || noFloors ? base.audiences.filter((a) => a.group !== "floor") : base.audiences;
   const floors = audiences.filter((a) => a.group === "floor");
   const care = audiences.filter((a) => a.group === "care");
 
