@@ -68,7 +68,7 @@ export default async function TodayPage() {
       <ul className="pt-week">
         {tours.map((x) => (
           <li key={x.who}>
-            <span><b>{fmtTime(x.time)} · {x.who}</b><small>{x.interest}{x.for ? ` · for ${x.for}` : ""} · with {s.people[x.with]?.name.split(" ")[0] ?? "the team"}{x.lunch ? " · staying for lunch" : ""}</small></span>
+            <span><b>{fmtTime(x.time)} · {x.who}</b><small>{x.interest}{x.for ? ` · for ${x.for}` : ""}{x.with && s.people[x.with] ? ` · with ${s.people[x.with].name.split(" ")[0]}` : " · no one assigned"}{x.lunch ? " · staying for lunch" : ""}</small></span>
             <span><TourArrived who={x.who} checkedIn={ins.has(x.who) ? `Checked in ${fmtTime(ins.get(x.who)!.at)}` : undefined} started={x.time <= now} ended={x.time + 60 <= now} /></span>
           </li>
         ))}

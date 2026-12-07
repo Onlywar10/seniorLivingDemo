@@ -772,7 +772,7 @@ function buildLog(slug: CommunitySlug): { rows: LogRow[]; changeEvent?: { title:
   for (const tour of s.tours) {
     const p = byName.get(tour.who);
     if (!p) continue;
-    const rep = s.people[tour.with]?.name ?? x.rep;
+    const rep = (tour.with ? s.people[tour.with]?.name : undefined) ?? x.rep;
     const tv: VarsFn = (l) => ({ day: dayIn(l, addDays(t, tour.days)), time: timeIn(l, tour.time), rep: first(rep) });
     const bookedOn = tour.days - (2 + (hash(tour.who) % 5));
     both("s-tour", p, bookedOn * DAY + 9 * 60 + 20 + (hash(tour.who) % 400), tv);

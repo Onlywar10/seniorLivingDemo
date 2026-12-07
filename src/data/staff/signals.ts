@@ -22,7 +22,7 @@ export type SignalKey =
   | "attendance" | "clash" | "few-signups" | "photos" | "idea" | "thanks"
   | "message" | "sales-lead" | "unreachable" | "sent-back" | "import-check"
   | "menu-missing" | "menu-checks" | "dining-request" | "holiday-menu"
-  | "page-due" | "price-change" | "tour" | "waitlist" | "promise" | "unseen" | "try-new" | "lapsed" | "survey-approve" | "survey-closing" | "survey-results";
+  | "page-due" | "price-change" | "tour" | "tour-host" | "waitlist" | "promise" | "unseen" | "try-new" | "lapsed" | "survey-approve" | "survey-closing" | "survey-results";
 
 export interface SignalRule {
   key: SignalKey;
@@ -58,8 +58,8 @@ export const SIGNALS: SignalRule[] = [
   { key: "dining-request", label: "Dining request", section: "Menus", to: "kitchen", level: "active", text: false },
   { key: "holiday-menu", label: "Holiday menu", section: "Menus", to: "manager", level: "active", text: false },
   { key: "price-change", label: "Price change", section: "Website", to: "manager", level: "active", text: false },
-  { key: "inquiry", label: "Question about living here", section: "Communications", to: "desk", level: "active", text: false },
-  { key: "tour", label: "Tours to count", section: "Apartments", to: "desk", level: "active", text: false },
+  { key: "tour", label: "Tours to count", section: "Tours", to: "desk", level: "active", text: false },
+  { key: "tour-host", label: "Tour tomorrow with no one assigned", section: "Tours", to: "desk", level: "active", text: false },
   // Inquiries, moving-in questions and waitlist follow-ups are sales, which is hidden in the alpha.
   // Kinlight's own promise to the community: Kinlight fixes it, so it's in the Friday summary and Reports, not a task.
   { key: "promise", label: "Promise at risk", section: "Reports", to: "manager", level: "passive", text: false },

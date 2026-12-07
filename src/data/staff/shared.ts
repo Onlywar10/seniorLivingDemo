@@ -58,8 +58,9 @@ export const SECTIONS: Section[] = ["today", "post", "messages", "automations", 
 export type Access = "full" | "assigned" | "view" | "announcements" | "own-pages" | "dining-page" | "apartments" | "suggestions" | "community" | "prospect-numbers" | "my-residents" | "dining-requests";
 export const accessFor: Record<StaffRole, Partial<Record<Section, Access>>> = {
   // Front desk: visits, dining requests, their own pages, and Apartments: availability by floor plan, the waitlist and
-  // the number of tours (no inquiries or prospects: Kinlight doesn't do sales in the alpha).
-  desk: { today: "full", messages: "assigned", automations: "assigned", post: "full", calendar: "full", menus: "dining-requests", website: "own-pages", feedback: "suggestions", prospects: "full", tours: "full" },
+  // the number of tours (no inquiries or prospects: Kinlight doesn't do sales in the alpha). People too: the
+  // desk knows the families, and checks who joins one.
+  desk: { today: "full", messages: "assigned", automations: "assigned", post: "full", calendar: "full", menus: "dining-requests", website: "own-pages", people: "full", feedback: "suggestions", prospects: "full", tours: "full" },
   // Poster (fitness): their own classes, posts (resident photos go to the activities director) and the fitness page.
   fitness: { today: "full", messages: "assigned", post: "full", calendar: "full", website: "own-pages", feedback: "suggestions" },
   events: { today: "full", messages: "full", automations: "assigned", post: "full", calendar: "full", menus: "view", newsletter: "full", website: "own-pages", people: "full", feedback: "full", surveys: "full", reports: "community" },
@@ -227,7 +228,9 @@ export interface WrongFact {
 
 export interface Waiter { name: string; plan: string; joinedDays: number; deposit: boolean; note?: string }
 
-export interface Tour { days: number; time: number; who: string; for: string; interest: "Independent Living" | "Assisted Living" | "Lantern Memory Care"; source: string; lunch?: boolean; note?: string; with: PersonKey;
+export interface Tour { days: number; time: number; who: string; for: string; interest: "Independent Living" | "Assisted Living" | "Lantern Memory Care"; source: string; lunch?: boolean; note?: string;
+  /** Who shows them round, if anyone has been assigned. Optional: a tour with no one by the day before is a reminder. */
+  with?: PersonKey;
   /** The floor plan they asked to see when booking, if any. */
   plan?: string }
 

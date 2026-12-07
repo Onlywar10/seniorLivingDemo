@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import "@/app/staff/reports.css";
 import "@/app/staff/automations.css";
 import { Icon } from "@/components/Icon";
-import { NotYours } from "@/components/staff/portal/NotYours";
+import { BackLink } from "@/components/staff/portal/BackLink";
 import { ResidentPage, type ResidentTab } from "@/components/staff/portal/ResidentPage";
 import { PickCommunity } from "@/components/staff/StaffCommunity";
 import { INTERESTS } from "@/data/staff/engage";
@@ -22,10 +22,12 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
 
 const TABS: ResidentTab[] = ["week", "about", "family", "kinlight", "notes", "report"];
 
-/** One resident's page: their week, about them, their family and every message, staff notes, and a participation report. */
+/** One resident's page: their week, about them, their family and every message, staff notes, and a participation report.
+ *  Open to every role: a name anywhere in the staff area opens the person, whether or not People is in that role's
+ *  menu. Without People, the way back is to where they came from, not the People list. */
 export default async function ResidentRoute({ params, searchParams }: { params: Promise<{ name: string }>; searchParams: Promise<{ tab?: string; welcome?: string; msg?: string; member?: string }> }) {
   const as = await getStaffRole();
-  if (!sectionsFor[as].includes("people")) return <NotYours section="People" who={as === "sales" ? "sales" : "your"} />;
+  const hasPeople = sectionsFor[as].includes("people");
   const sc = await getStaffCommunity();
   if (!sc) return <PickCommunity screen="This resident" />;
   const name = decodeURIComponent((await params).name);
@@ -35,7 +37,7 @@ export default async function ResidentRoute({ params, searchParams }: { params: 
   const me = viewer(sc.s.slug, as);
   return (
     <>
-      <p className="rs-back"><Link className="sx-link" href="/staff/people"><Icon name="left" /> People</Link></p>
+      <p className="rs-back">{hasPeople ? <Link className="sx-link" href="/staff/people"><Icon name="left" /> People</Link> : <BackLink fallback="/staff/today" />}</p>
       <ResidentPage
         p={p}
         me={me.name}

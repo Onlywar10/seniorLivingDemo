@@ -236,8 +236,8 @@ export function baseQueue(slug: CommunitySlug): QItem[] {
   // People who aren't already in a conversation, so each question is its own conversation in Communications.
   const free = (c: (typeof s.contacts)[number]) => !s.threads.some((t) => t.from === c.contact);
   const fd = s.contacts.find((c) => c.channel !== "Email" && !c.lantern && c.lang === "English" && free(c)) ?? s.contacts[0];
-  out.push({ id: "reply-desk", for: ["desk"], mins: 50, ago: ago(50), kind: "reply", from: fd.contact, relation: fd.relation, resident: fd.resident, lang: fd.lang, text: `We’re bringing ${first(fd.resident)}’s grandkids on Thanksgiving. Is there somewhere to park a van?`, why: "It’s an open question, not an answer to one of Kinlight’s questions. Visiting and parking go to the front desk.", sources: ["The community’s visiting and parking details"], handled, phone: phoneOf(s, fd.contact),
-    quick: [`Hi ${first(fd.contact)}! Visitor parking is by the front entrance. Please check in at the front desk when you arrive. Happy Thanksgiving!`, `Let me check and get back to you today.`] });
+  // No "Message to answer" card for the front desk: it answers in Communications. A message is a card only when
+  // the resident marked it as a concern (Concerns, below).
   const kd = s.contacts.find((c) => c.relation === "Daughter" && !c.lantern && c !== fd && free(c)) ?? s.contacts[1];
   out.push({ id: "reply-kitchen", for: ["kitchen"], mins: 130, ago: ago(130), kind: "reply", from: kd.contact, relation: kd.relation, resident: kd.resident, lang: kd.lang, text: `Can ${first(kd.resident)} get the soup without the cream? The doctor wants less dairy.`, why: "It mentions a resident’s health, which the AI never answers. Diet questions go to the kitchen.", sources: [], handled, phone: phoneOf(s, kd.contact),
     quick: [`Thank you for letting us know. I’ll check with the chef about ${first(kd.resident)}’s soup and get back to you today.`, `Thank you. I’ll talk with ${first(kd.resident)} at lunch and get back to you.`] });
@@ -365,7 +365,7 @@ function describe(q: QItem) {
     }
     case "rsvp": case "seat": case "group": q.signal ??= "family-request"; q.why = "You approve family requests"; q.ifNot = "or the family hears nothing before the event"; break;
     case "ask": q.signal ??= "ask"; q.why = q.lantern ? "Lantern residents are asked in person, by the Lantern team" : "The resident didn’t answer the text, so someone asks in person"; q.ifNot = "or the family hears nothing before the event"; break;
-    case "verify": q.signal ??= "family-member"; q.why = "The front desk knows the families, so you check who joins one"; q.ifNot = `or ${q.name.split(" ")[0]} gets community news only`; break;
+    case "verify": q.signal ??= "family-member"; q.why = "The front desk knows the families, so you check who joins one"; break; // the card already says what waits on the check
     case "inquiry": q.signal ??= "inquiry"; q.why = "New inquiries come to sales"; q.ifNot = "or they go cold"; break;
     case "concern": q.signal ??= "concern"; q.why ??= `You own ${q.c.topic} concerns`; q.ifNot = "or it shows as overdue to your manager"; break;
     case "review": q.signal ??= "review"; q.why = q.r.kind === "newsletter" ? "You approve the newsletter" : "Kinlight prepared it for you to check"; q.ifNot = q.r.kind === "newsletter" ? "or it sends as it is" : "or it goes out with what Kinlight guessed"; break;

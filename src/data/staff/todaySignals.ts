@@ -137,28 +137,14 @@ export function todaySignals(slug: CommunitySlug, roleOfName: (name?: string) =>
   /* ---------- Communications: questions the AI can't answer, each with one owner by topic */
   const convos = inbox(slug, "manager").convos.filter((c) => c.needsReply && c.owner);
   for (const r of STAFF_ROLES) {
-    // The activities director answers family messages in Communications; there's no Today card for them.
-    if (r === "events") continue;
+    // The activities director and the front desk answer messages in Communications; there's no Today card for them.
+    // For the desk, the only message that's a card is one the resident marked as a concern (a Concern card).
+    if (r === "events" || r === "desk") continue;
     const mine = convos.filter((c) => c.owner === r);
     if (!mine.length) continue;
-    // Questions from people thinking of living here: the front desk answers them. Kinlight already sent one
-    // acknowledgement; this is "answer the question", never a sales follow-up.
-    const asked = mine.filter((c) => c.relation === "Asked about living here");
-    const rest = mine.filter((c) => !asked.includes(c));
-    if (asked.length) {
-      const oldest = Math.max(...asked.map((c) => c.last ?? 60));
-      const one = asked.length === 1 ? asked[0] : undefined;
-      task({
-        id: `asked-${r}`, signal: "inquiry", for: [r], owner: r, type: "Question to answer", icon: "building", mins: oldest,
-        title: one ? `${one.name} asked about ${one.resident}` : `${asked.length} questions about living here`,
-        context: one ? `From the website · the acknowledgement went straight away` : "From the website and the chat · each got the acknowledgement straight away",
-        quote: one ? [...one.msgs].reverse().find((m) => !m.me)?.text : undefined,
-        lines: one ? undefined : asked.map((c) => `${c.name} (${c.resident}): “${[...c.msgs].reverse().find((m) => !m.me)?.text ?? ""}”`),
-        why: "Questions from people thinking of living here come to the front desk", ifNot: "or it shows as overdue to your manager",
-        help: "Kinlight sends one automatic acknowledgement, day or night, and passes the question to you within 5 minutes. A person answers; there are no automatic follow-ups.",
-        due: Math.max(now + 60, 1439 - 60), main: { label: one ? "Reply" : "Open Communications", href: "/staff/messages" },
-      });
-    }
+    // Questions from people thinking of living here aren't a Today card: Kinlight acknowledges them straight away,
+    // and the front desk answers them in Communications (the unread count there shows them).
+    const rest = mine.filter((c) => c.relation !== "Asked about living here");
     if (rest.length) {
       const oldest = Math.max(...rest.map((c) => c.last ?? 60));
       const topic: Partial<Record<StaffRole, string>> = { manager: "Billing and anything sensitive come to you", kitchen: "Meals and diets come to you", desk: "Visits, deliveries and the waitlist come to you", events: "Activities come to you", sales: "Prospects and the waitlist come to you", caregiver: "Your residents’ families come to you", lantern: "Lantern families come to you" };
@@ -247,7 +233,7 @@ export function todaySignals(slug: CommunitySlug, roleOfName: (name?: string) =>
      no-show? That's the tour number on the scorecard. The waitlist is told about an opening automatically. */
   const ins = tourCheckIns(s.tours, now);
   for (const x of s.tours.filter((y) => y.days === 0 && y.time + 60 <= now && !ins.has(y.who))) {
-    const rep = s.people[x.with]?.name.split(" ")[0];
+    const rep = x.with ? s.people[x.with]?.name.split(" ")[0] : undefined;
     task({
       id: `tour-${x.who}`, signal: "tour", for: ["desk"], owner: "desk", type: "No check-in", icon: "building", mins: Math.max(5, now - (x.time + 60)),
       title: `${x.who} never checked in for their tour`,
@@ -257,6 +243,21 @@ export function todaySignals(slug: CommunitySlug, roleOfName: (name?: string) =>
       due: 1439, dueLabel: "by the end of today",
       main: { label: "They came", done: `Counted: ${x.who}’s tour.` },
       second: { label: "No-show", done: `Noted: ${x.who} didn’t come. It isn’t counted.` },
+    });
+  }
+
+  /* ---------- Tours (front desk): assigning someone is optional, but a tour tomorrow with no one is a reminder
+     the day before, so a visitor isn't left waiting at the desk. Assigning on Tours clears it. */
+  for (const x of s.tours.filter((y) => y.days === 1 && !y.with)) {
+    task({
+      id: `tour-host-${x.who}`, signal: "tour-host", for: ["desk"], owner: "desk", type: "Tour tomorrow", icon: "users", mins: 60,
+      title: `No one is showing ${x.who} round tomorrow`,
+      context: `Tomorrow ${fmtTime(x.time)} · ${x.interest}${x.for ? ` · for ${x.for}` : ""}${x.lunch ? " · staying for lunch" : ""}`,
+      why: "You look after tours", ifNot: "or they arrive with no one expecting them",
+      help: "Choosing who shows a visitor round is optional, so this only comes up the day before a tour with no one assigned. Pick someone on Tours, or leave it to whoever is at the desk.",
+      due: 17 * 60, dueLabel: "by the end of today",
+      main: { label: "Choose someone", href: `/staff/tours?assign=${encodeURIComponent(x.who)}` },
+      second: { label: "The desk will", done: `Noted: whoever is at the desk shows ${x.who} round.` },
     });
   }
 

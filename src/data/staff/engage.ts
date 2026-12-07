@@ -284,9 +284,9 @@ export function welcomes(slug: CommunitySlug): Welcome[] {
 export type ConcernStatus = "Open" | "In progress" | "Resolved" | "Passed to the care team";
 export interface Concern {
   id: string; from: string; relation: string; resident: string; text: string;
-  topic: "Care" | "Billing" | "Dining" | "Housekeeping" | "Activities";
+  topic: "Care" | "Billing" | "Dining" | "Housekeeping" | "Activities" | "Front desk";
   owner: string; ownerName: string; status: ConcernStatus; mins: number; ago: string;
-  how: "The AI recognised it as a concern" | "Marked as a concern by staff" | "From a survey answer";
+  how: "The AI recognised it as a concern" | "Marked as a concern by staff" | "Marked as a concern by the resident" | "From a survey answer";
   log: string[];
   /** Care and safety: not held by Kinlight. Routed to the care team, recorded in the community's own care system. */
   care?: { team: string; system: string; at: string };
@@ -307,6 +307,10 @@ export function concerns(slug: CommunitySlug): Concern[] {
     { id: "c5", ...who(pick(4)), text: `${first(pick(4).resident)} says Bingo has been too loud since it moved to the theater room, and she’s stopped going. Could she sit somewhere quieter?`, topic: "Activities", owner: s.roles.calendar, status: "Open", mins: 60 * 3, how: "The AI recognised it as a concern", log: ["Not answered by the AI. Passed to the activities director."] },
     { id: "c4", ...who(pick(3)), text: `${first(pick(3).resident)}’s bathroom hasn’t been cleaned this week.`, topic: "Housekeeping", owner: s.roles.approver, status: "Resolved", mins: 60 * 74, how: "The AI recognised it as a concern", log: ["Passed to the executive director.", "Housekeeping visited the same afternoon.", "Family told by text. Marked resolved."] },
   ];
+  // A resident who marks their own message as a concern (they tap "This is a concern", or text CONCERN): it isn't
+  // answered by the AI and comes to the front desk, the only message that becomes a Today card for the desk.
+  const selfR = s.residentNames[(s.residentNames.length * 3) % 7 + 4] ?? s.residentNames[0];
+  if (selfR) list.push({ id: "c6", from: selfR, relation: "Resident", resident: selfR, text: `My packages keep being left outside my door instead of held at the desk, and one went missing on Friday.`, topic: "Front desk", owner: s.roles.desk, status: "Open", mins: 70, how: "Marked as a concern by the resident", log: [`${first(selfR)} marked the message as a concern, so the AI didn’t answer it.`, `Passed to ${first(P(s.roles.desk))} at the front desk.`] });
   // A written answer in a named survey that's a concern becomes one straight away, with an owner.
   const sv = surveyConcern(slug);
   if (sv) list.push({ id: "c-survey", from: sv.from, relation: sv.relation, resident: sv.resident, text: sv.text, topic: "Dining", owner: dineKey, status: "Open", mins: 60 * 20, how: "From a survey answer", log: [`Written in the Dining experience survey. Passed to ${first(P(dineKey))}, who owns dining concerns.`] });

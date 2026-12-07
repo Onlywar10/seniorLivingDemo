@@ -279,7 +279,7 @@ export function QueueCard({ q, me, owners = [], taken = false, onTake, act, open
     case "verify":
       return frame(
         <>Check {q.name}</>,
-        `Says ${q.says.replace(/^\w/, (x) => x.toLowerCase())} · ${q.via.replace(/^\w/, (x) => x.toLowerCase())}`,
+        <>Says {q.says.replace(/^\w/, (x) => x.toLowerCase()).replace(q.resident, "")}<ResidentLink name={q.resident} bold={false} /> · {q.via.replace(/^\w/, (x) => x.toLowerCase())}</>,
         <p>{q.via}; {q.agreed}. Until you check, {first(q.name)} gets community news only. Once verified, {first(q.name)} hears about {first(q.resident)} too.</p>,
         null,
         <button type="button" className="sx-btn sx-btn-primary pt-big" onClick={() => act(`Verified. ${first(q.name)} now hears about ${first(q.resident)}.`)}><Icon name="check" /> Verify</button>,
@@ -593,8 +593,8 @@ function ConcernCard({ q, frame, act, me, owners }: { q: Extract<QItem, { kind: 
   };
   const owned = me && c.ownerName.startsWith(me.first) ? "you" : c.ownerName;
   return frame(
-    <><FamilyLink name={c.from} resident={c.resident} /> <small className="pt-apt">· {c.topic}</small></>,
-    <>{c.relation} of <ResidentLink name={c.resident} bold={false} /> · owner: <b>{owned}</b> · <Badge tone={c.status === "In progress" ? "info" : "warn"}>{c.status}</Badge></>,
+    <>{c.from === c.resident ? <ResidentLink name={c.from} /> : <FamilyLink name={c.from} resident={c.resident} />} <small className="pt-apt">· {c.topic}</small></>,
+    <>{c.from === c.resident ? "Resident" : <>{c.relation} of <ResidentLink name={c.resident} bold={false} /></>} · owner: <b>{owned}</b> · <Badge tone={c.status === "In progress" ? "info" : "warn"}>{c.status}</Badge></>,
     <><p>{c.how}. Concerns are never answered by the AI and stay open until someone marks them resolved, here or in Feedback.</p><ol className="fb-log">{c.log.map((l, i) => <li key={i}>{l}</li>)}</ol></>,
     <>
       <p className="pt-quote">“{c.text}”</p>

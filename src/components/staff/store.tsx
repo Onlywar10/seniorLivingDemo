@@ -14,7 +14,7 @@ import { Icon } from "../Icon";
 import { useStaffCommunity } from "./StaffCommunity";
 
 export interface ConcernPatch { status?: ConcernStatus; owner?: string; ownerName?: string; log?: string[] }
-interface Saved { concerns: Record<string, ConcernPatch>; leaders: Record<string, string> }
+interface Saved { concerns: Record<string, ConcernPatch>; leaders: Record<string, string>; hosts?: Record<string, string> }
 interface Toast { id: number; text: string; undo?: () => void }
 
 const KEY = "wh-staff-session";
@@ -83,6 +83,24 @@ export function useSetLeader() {
     if (name) next[`${scope}:${eventId}`] = name;
     else delete next[`${scope}:${eventId}`];
     persist({ ...saved, leaders: next });
+  };
+}
+
+/** Who shows each tour round, by visitor name: a staff key, or "" for no one (cleared on purpose). */
+export function useTourHosts() {
+  const { scope } = useStaffCommunity();
+  const s = useSyncExternalStore(subscribe, getSaved, getEmpty);
+  const pre = `${scope}:`;
+  return Object.fromEntries(Object.entries(s.hosts ?? {}).filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), v])) as Record<string, string>;
+}
+/** Set who shows a tour round. `undefined` goes back to how it was booked (Undo). */
+export function useSetTourHost() {
+  const { scope } = useStaffCommunity();
+  return (who: string, key: string | undefined) => {
+    const next = { ...(getSaved().hosts ?? {}) };
+    if (key === undefined) delete next[`${scope}:${who}`];
+    else next[`${scope}:${who}`] = key;
+    persist({ ...saved, hosts: next });
   };
 }
 
