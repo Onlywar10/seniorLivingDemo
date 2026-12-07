@@ -4,8 +4,9 @@ import Image from "next/image";
 import "@/app/staff/reports.css";
 import "@/app/staff/automations.css";
 import Link from "next/link";
-import { AutoSummaryCard } from "@/components/staff/portal/AutoSummary";
+import { AutoSummaryCard, MessagesSentCard } from "@/components/staff/portal/AutoSummary";
 import { weekSummary } from "@/data/staff/automations";
+import { alphaProblems, messagesSent } from "@/data/staff/messagesAlpha";
 import { scorecardSurveys } from "@/data/staff/surveys";
 import "@/app/staff/surveys.css";
 import { accessOf } from "@/data/staff/shared";
@@ -64,7 +65,11 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const { highlights, scoreRows, topPosts } = s;
+  const { scoreRows } = s;
+  // Alpha (demo control, staff.reports.seatsAndAlerts): no seats left on events and no apartment availability alerts.
+  const noSeats = alpha && alphaHides("staff.reports.seatsAndAlerts");
+  const highlights = noSeats ? s.highlights.filter((h) => !/alert went to/i.test(h)) : s.highlights;
+  const topPosts = noSeats ? s.topPosts.map((p) => ({ ...p, title: p.title.replace(/:\s*\d+ seats? left$/i, "") })) : s.topPosts;
   const sat = scorecardSurveys(s.slug);
   const ps = promises(s.slug);
   const kept = ps.filter((p) => p.status === "Kept").length;
@@ -121,7 +126,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="sx-grid g-2">
-        <AutoSummaryCard w={weekSummary(s.slug)} link={canAuto} />
+        {alpha && alphaHides("staff.messages.automatic") ? <MessagesSentCard m={messagesSent(s.slug, alphaProblems(s.slug, "manager", false))} sub="This week" /> : <AutoSummaryCard w={weekSummary(s.slug)} link={canAuto} />}
         <Card title="Satisfaction" sub="Family and resident surveys, before go-live and now" action={<Help label="Where this comes from" align="end"><p>From the Family satisfaction and Resident satisfaction surveys in Surveys: their real answers, as percentages of the best score (the recommend question is out of 10).</p></Help>}>
           <ul className="su-sc">
             {[...sat.family.qs.map((q) => ({ ...q, who: "Families" })), ...sat.resident.qs.map((q) => ({ ...q, who: "Residents" }))].map((q) => (

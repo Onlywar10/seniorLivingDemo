@@ -177,7 +177,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
         <header className="sx-card-head">
           <div>
             <h2 id="mn-beta">Coming next <Help label="About what’s coming" align="end">
-              <p>Menus straight from the dining system the kitchen already plans in (MealSuite, eMenuCHOICE and similar), so cycles and specials don’t need bringing in. Learning a cycle from one week’s uploads at a time. Until then, a whole cycle brought in once carries every week.</p>
+              {noCycle ? <p>Menus straight from the dining system the kitchen already plans in (MealSuite, eMenuCHOICE and similar), so each week doesn’t need filling in.</p> : <p>Menus straight from the dining system the kitchen already plans in (MealSuite, eMenuCHOICE and similar), so cycles and specials don’t need bringing in. Learning a cycle from one week’s uploads at a time. Until then, a whole cycle brought in once carries every week.</p>}
               <p>Today’s menus on the lobby TVs and in-room TV, to-go and tray orders by text, and private dining room bookings.</p>
             </Help></h2>
           </div>
@@ -186,7 +186,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
         <div className="sx-card-body">
           <ul className="mn-beta-l">
             <li>Menus from your dining system</li>
-            <li>Learning a cycle from weekly uploads</li>
+            {!noCycle && <li>Learning a cycle from weekly uploads</li>}
             <li>Menu boards and in-room TV</li>
             <li>To-go and tray orders, private dining</li>
           </ul>
@@ -208,6 +208,10 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
 }) {
   // Dining requests by text, and the guests booked from the website, wait for beta.
   const noRequests = useHidden("staff.menus.diningRequests");
+  // No booking meals (seats, seatings, reserving by text) and no morning menu text in alpha: menus still reach the
+  // website, the newsletter and print.
+  const noBookings = useHidden("staff.menus.bookings");
+  const noMorningText = useHidden("staff.menus.morningText");
   const k = v.venue.key;
   const todayIso = week.live.date;
   const weeks = useMemo(() => weeksFor(week, k), [week, k]);
@@ -395,7 +399,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
           <div>
             <h2 id={`mn-coming-${k}`}>Coming up · {cw.range}
               <Help label="How the week is filled">
-                <p>Already filled from {v.venue.name}’s menu. You only see what differs: a holiday, a swap, something out of stock, a tag that doesn’t match a dish, or anything Kinlight wasn’t sure of.</p>
+                {alpha.noCycle ? <p>{week.chefFirst} fills in {v.venue.name}’s week in the menu above. A holiday menu replaces its day.</p> : <p>Already filled from {v.venue.name}’s menu. You only see what differs: a holiday, a swap, something out of stock, a tag that doesn’t match a dish, or anything Kinlight wasn’t sure of.</p>}
                 <p>Menus are published a week ahead, as California’s Title 22 asks.</p>
               </Help>
             </h2>
@@ -465,16 +469,16 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
               ) : (
                 <div className="mn-go">
                   <button type="button" className="sx-btn sx-btn-terra sx-btn-lg" disabled={left > 0} onClick={confirm}><Icon name="check" /> Confirm {cw.key === "next" ? "next week" : cw.tab}</button>
-                  <p>{left > 0 ? `Answer the ${left === 1 ? "one check" : `${left} checks`} above first.` : `Nothing else to do. Each day goes out at 5:00 am to the website, the cards and ${week.textOptIns} opted-in texts.`}</p>
+                  <p>{left > 0 ? `Answer the ${left === 1 ? "one check" : `${left} checks`} above first.` : `Nothing else to do. Each day goes out at 5:00 am to the website${noMorningText ? " and the cards" : `, the cards and ${week.textOptIns} opted-in texts`}.`}</p>
                 </div>
               )
             ) : (
               <p className="sx-note" style={{ marginTop: 0 }}>{confirmed[cw.key] ? "Confirmed. Each day’s menu goes up at 5 am." : `${week.chef} confirms it before ${week.sendsBy}. If nothing needs checking, it goes up on its own.`}</p>
             )}
-            <Auto summary="Then automatically: website, texts, newsletter and print">
+            <Auto summary={noMorningText ? "Then automatically: website, newsletter and print" : "Then automatically: website, texts, newsletter and print"}>
               <ul>
                 <li><b>Website:</b> the dining page and every community page show {v.venue.name}’s menu each day at 5:00 am, dietary tags spelled out, with “Always available: ask your server”.</li>
-                <li><b>Texts:</b> the morning menu to the {week.textOptIns} residents and families who opted in, and answers to “What’s for lunch?”.</li>
+                {!noMorningText && <li><b>Texts:</b> the morning menu to the {week.textOptIns} residents and families who opted in, and answers to “What’s for lunch?”.</li>}
                 <li><b>Newsletter:</b> Sunday’s issue carries the week’s highlights and the next holiday or theme meal.</li>
                 <li><b>Print:</b> a large-print card for each day, the weekly sheet and the monthly dining calendar.</li>
                 <li><b>Records:</b> a dated copy of what was served, kept 30 days.</li>
@@ -499,7 +503,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
       <section className="sx-card" id={`mn-hol-${k}`} aria-labelledby={`mn-hol-h-${k}`}>
         <header className="sx-card-head">
           <div>
-            <h2 id={`mn-hol-h-${k}`}>Holiday and theme menus <Help label="About holiday and theme menus"><p>A holiday menu replaces the day; a theme night replaces one meal. Each goes to {week.approver} first, and nothing appears on any public page until it’s approved.</p><p>Once approved, Kinlight announces it on the website, in the Sunday newsletter and by text to everyone who opted in, with booking by text reply.</p></Help></h2>
+            <h2 id={`mn-hol-h-${k}`}>Holiday and theme menus <Help label="About holiday and theme menus"><p>A holiday menu replaces the day; a theme night replaces one meal. Each goes to {week.approver} first, and nothing appears on any public page until it’s approved.</p><p>Once approved, Kinlight announces it on the website, in the Sunday newsletter and by text to everyone who opted in{noBookings ? "" : ", with booking by text reply"}.</p></Help></h2>
             <p>Approved by {week.approverFirst} before anything goes public</p>
           </div>
           {canEdit && !adding && (
@@ -535,7 +539,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
                   <b>{h.name} <small className="mn-kind">{h.kind === "theme" ? "Theme night" : "Holiday menu"}</small></b>
                   <span>{h.label}{h.hours ? ` · ${h.hours}` : ""}</span>
                   {h.items.length > 0 && <small>{h.items.join(" · ")}</small>}
-                  {h.booking && <small><Icon name="sms" /> {h.booking}</small>}
+                  {h.booking && !noBookings && <small><Icon name="sms" /> {h.booking}</small>}
                   <small>Sent by {h.by}, {h.sent === "Just now" ? "just now" : h.sent}{h.replaces ? ` · ${h.replaces}` : ""}</small>
                   {h.status === "approved" && h.announced && <small className="mn-ann"><Icon name="check" /> Announced: {h.announced.join(" · ")}</small>}
                   {h.status !== "approved" && <small className="mn-ann off"><Icon name="lock" /> Not on any public page until it’s approved</small>}

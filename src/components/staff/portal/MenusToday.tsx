@@ -7,6 +7,7 @@ import type { MenuBoard, SubEntry } from "@/data/staff/menus";
 import { fmtTime, nowMinutes } from "@/lib/clock";
 import { say } from "../store";
 import { Help } from "./Help";
+import { useHidden } from "../../demo/DemoMode";
 
 const spell = (tags?: Tag[]) => (tags ?? []).map((t) => tagLabels[t]).join(" · ");
 
@@ -37,6 +38,8 @@ export function LiveToday({ week, times, canEdit, me, diningHref, homeHref, onLo
   startOut?: boolean;
 }) {
   const hid = useId();
+  // Alpha (demo control): no morning menu text (staff.menus.morningText).
+  const noMorningText = useHidden("staff.menus.morningText");
   const [menus, setMenus] = useState<LiveMenu[]>(() => week.live.menus.map((m) => ({ ...m, off: {}, log: [] })));
   const [told, setTold] = useState<{ line: string; text: string; people: { name: string; who: string }[] }[]>([]);
   useEffect(() => { onMenus?.(menus); }, [menus, onMenus]);
@@ -78,7 +81,7 @@ export function LiveToday({ week, times, canEdit, me, diningHref, homeHref, onLo
     if (booked.length) setTold((x) => [{ line, text, people: booked }, ...x]);
     setOpen(null);
     setForm({ dish: "special", instead: "" });
-    say(`${how === "swap" ? `${instead} instead of ${old}` : `${old} is off today’s menu`}: on the website, the cards and the morning text now${booked.length ? `, and ${booked.length} people who booked were texted` : ""}`, () => { setMenus(before); onLog(null); setTold((x) => x.slice(1)); });
+    say(`${how === "swap" ? `${instead} instead of ${old}` : `${old} is off today’s menu`}: on the website, the cards${noMorningText ? "" : " and the morning text"} now${booked.length ? `, and ${booked.length} people who booked were texted` : ""}`, () => { setMenus(before); onLog(null); setTold((x) => x.slice(1)); });
   };
 
   return (

@@ -29,6 +29,7 @@ const scope = {
   "staff.messages": { cut: "simplify", what: "Texts and emails with translation, opt-out, quiet hours, emergency priority, delivery tracking and approval. Target by community and care area only." },
   "staff.messages.interestTargeting": { cut: "hide", what: "Targeting by interest." },
   "staff.messages.familyReplies": { cut: "hide", what: "The family-replies inbox and reply routing." },
+  "staff.messages.automatic": { cut: "hide", what: "The Automatic messages count (every automation, and replies handled). Alpha shows Messages sent: posts, the weekly digest, event reminders and alerts." },
 
   "staff.automations": { cut: "hide", what: "Automations.", routes: [/^\/staff\/automations(\/|$)/] },
 
@@ -42,6 +43,10 @@ const scope = {
   "staff.calendar.familyRsvps": { cut: "hide", what: "Family RSVPs." },
   "staff.calendar.lanternView": { cut: "hide", what: "The Lantern view (Lantern stays as a category)." },
   "staff.calendar.ideas": { cut: "hide", what: "The Ideas panel beside the calendar (residents’ ideas and what was most and least attended)." },
+  "staff.calendar.checkInCards": { cut: "hide", what: "Scanning residents’ check-in cards at the door (a tap list or a photo of the sign-in sheet stays)." },
+  "staff.calendar.textSignups": { cut: "hide", what: "Signing up by replying YES to a text: residents sign up on Your week or at the desk." },
+
+  "staff.post.import": { cut: "hide", what: "Post’s Import (a calendar, note or menu): the Kinlight team brings these in by hand in the pilot." },
 
   "staff.menus": { cut: "simplify", what: "Weekly menus, meal periods, specials and the printable menu." },
   "staff.menus.desk": { cut: "hide", what: "The dining desk." },
@@ -50,6 +55,8 @@ const scope = {
   "staff.menus.setup": { cut: "hide", what: "Menu setup." },
   "staff.menus.diningRequests": { cut: "hide", what: "Dining requests." },
   "staff.menus.import": { cut: "hide", what: "Menu import (the Kinlight team does it at onboarding)." },
+  "staff.menus.bookings": { cut: "hide", what: "Booking meals: seats, seatings, waitlists and guests per apartment on holiday and theme menus, and reserving by text." },
+  "staff.menus.morningText": { cut: "hide", what: "The morning menu text and answers to “What’s for lunch?” by text (menus still go to the website, print and the digest)." },
 
   "staff.website": { cut: "simplify", what: "One card: pages are edited in Catapult, an Open Catapult button (single sign-on), and the live blocks this community shows." },
   "staff.website.editor": { cut: "hide", what: "The page editor, block editor and freshness tracker." },
@@ -61,6 +68,10 @@ const scope = {
   "staff.people": { cut: "simplify", what: "Residents, families linked to residents, staff, language and consent, Remove a resident." },
   "staff.people.away": { cut: "hide", what: "“I’m away until”." },
   "staff.people.welcome": { cut: "hide", what: "The move-in welcome checklist." },
+  "staff.people.interests": { cut: "hide", what: "Residents’ interests: the Interest filter and the Interests on About (they drive interest targeting and personal invites)." },
+  "staff.people.insights": { cut: "hide", what: "Attendance insights on People: “Haven’t been out in 2 weeks” and “Not out in N days”." },
+  "staff.people.report": { cut: "hide", what: "The resident’s Report tab (participation report, print for a care conference) and “Log a 1:1 visit”." },
+  "staff.people.kinlightTexts": { cut: "hide", what: "Personal invite texts and the daily Morning menu text in Kinlight sent and on the Family tab (the digest, alerts and event reminders stay)." },
 
   "staff.feedback": { cut: "hide", what: "Feedback (ideas, concerns, thank-yous).", routes: [/^\/staff\/feedback(\/|$)/] },
 
@@ -78,6 +89,7 @@ const scope = {
     what: "Engagement, Families, Surveys, Website and AI search, All communities, Today and Prospect numbers.",
     routes: [/^\/staff\/reports\/(engagement|families|surveys|search|communities|today)(\/|$)/],
   },
+  "staff.reports.seatsAndAlerts": { cut: "hide", what: "Seats left on the scorecard’s top posts, and the apartment availability alert in its highlights." },
 
   "staff.settings": { cut: "simplify", what: "Community details, floors and areas, activity categories, data export, one standard print template. Team, roles and approval rules read-only (Catapult user groups)." },
   "staff.settings.editPermissions": { cut: "hide", what: "Editing team, roles and approval rules (set in Catapult user groups)." },
@@ -85,6 +97,7 @@ const scope = {
   "staff.settings.signalRules": { cut: "hide", what: "Signal rules." },
   "staff.settings.brandedPrint": { cut: "hide", what: "Branded print templates." },
   "staff.settings.library": { cut: "hide", what: "The content library." },
+  "staff.settings.communityFacts": { cut: "hide", what: "Editing the community’s name, phone and address in Kinlight (they come from Catapult, which owns community facts)." },
 
   "staff.card": { cut: "simplify", what: "Approval cards follow the fixed Catapult-group rules; no per-rule settings." },
 
@@ -99,11 +112,15 @@ const scope = {
   "site.careAssessment": { cut: "hide", what: "The care assessment.", routes: [/^\/care-assessment(\/|$)/] },
   "site.costComparison": { cut: "hide", what: "The cost comparison.", routes: [/^\/cost-comparison(\/|$)/] },
   "site.guides": { cut: "hide", what: "Senior living guides.", routes: [/^\/guides(\/|$)/] },
+  "site.dining.bookings": { cut: "hide", what: "Dining staff booking lunches and private dinners (the dining page’s team copy)." },
 
   /* ------------------------------------------------------------ resident, survey and phone pages */
   "week.seats": { cut: "hide", what: "Seat limits and waitlists on the resident’s Your week page." },
   "surveyPage": { cut: "hide", what: "Survey pages (/s/…): surveys run in Google Forms.", routes: [/^\/s\/.+/] },
   "phones.rsvpStories": { cut: "hide", what: "Family RSVP stories (Open House & Lunch, Family Barbecue)." },
+  "phones.checkinCards": { cut: "hide", what: "Check-in cards scanned at the door (attendance is a tap list or a photo of the sign-in sheet)." },
+  "phones.familyShare": { cut: "hide", what: "The resident choosing what their family sees." },
+  "phones.waitlistStep": { cut: "hide", what: "Marking an apartment available tells the waitlist (waitlist alerts are run by hand in the pilot)." },
 } satisfies Record<string, ScopeEntry>;
 
 export type AlphaKey = keyof typeof scope;

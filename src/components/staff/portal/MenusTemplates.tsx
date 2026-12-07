@@ -46,7 +46,7 @@ export function RestaurantView({ v, meals, todayIso, canEdit, me, chefFirst, hel
       </div>
       {v.cycle && <div hidden={part !== "rotation"}><Rotation noCycle={noCycle} v={v} meals={meals} todayIso={todayIso} canEdit={canEdit} chefFirst={chefFirst} holidays={holidays} store={store} /></div>}
       <div hidden={part !== "standing"}><Standing v={v} periods={meals} canEdit={canEdit} held={held} value={store.standing} onValue={store.setStanding} /></div>
-      {v.cycle && part === "lantern" && <Lantern v={v} todayIso={todayIso} days={store.cycle.days} meals={meals} />}
+      {v.cycle && part === "lantern" && <Lantern weekly={noCycle} v={v} todayIso={todayIso} days={store.cycle.days} meals={meals} />}
       {v.slots?.length ? <div hidden={part !== "daily"}><Daily v={v} todayIso={todayIso} canEdit={canEdit} me={me} value={store.daily} onValue={store.setDaily} /></div> : null}
     </div>
   );
@@ -83,6 +83,7 @@ function Rotation({ noCycle, v, meals, todayIso, canEdit, chefFirst, holidays, s
         )}
       </div>}
       <CycleCalendar
+        weekly={noCycle}
         cycle={cy}
         periods={meals}
         now={cy.now}
@@ -99,7 +100,7 @@ function Rotation({ noCycle, v, meals, todayIso, canEdit, chefFirst, holidays, s
           return ss.length ? ss.map((x, j) => (j === i ? { ...x, items: [...x.items, item] } : x)) : [{ title: period || "Every day", items: [item] }];
         })}
       />
-      <p className="sx-note">Each day’s meals rotate with the cycle; dishes served every day are under Always available, shown once. Out of something today? Use Live today.</p>
+      <p className="sx-note">{noCycle ? "Fill in each day’s meals for the week" : "Each day’s meals rotate with the cycle"}; dishes served every day are under Always available, shown once. Out of something today? Use Live today.</p>
     </>
   );
 }
@@ -374,7 +375,7 @@ function Daily({ v, todayIso, canEdit, me, value, onValue }: { v: BoardVenue; to
 
 /* ------------------------------------------------------------ Lantern: the same cycle, simpler and picture-friendly */
 
-function Lantern({ v, todayIso, days, meals }: { v: BoardVenue; todayIso: string; days: CycleValue["days"]; meals: MealPeriod[] }) {
+function Lantern({ weekly, v, todayIso, days, meals }: { weekly: boolean; v: BoardVenue; todayIso: string; days: CycleValue["days"]; meals: MealPeriod[] }) {
   const cy = v.cycle!;
   const td = fromIso(todayIso).getUTCDay();
   const [day, setDay] = useState(td);
@@ -387,9 +388,9 @@ function Lantern({ v, todayIso, days, meals }: { v: BoardVenue; todayIso: string
   const fish = (n: string) => /fish|sole|cod|halibut|mahi|salmon|scallop|shrimp|crab/i.test(n);
   return (
     <div className="mn-lan">
-      <div className="mn-std-h"><span>{v.venue.name} menu for Lantern: cycle week {cy.now + 1}, two choices a meal</span>
+      <div className="mn-std-h"><span>{v.venue.name} menu for Lantern: {weekly ? "this week" : `cycle week ${cy.now + 1}`}, two choices a meal</span>
         <Help label="About the Lantern menu">
-          <p>The Lantern (memory care) menu is the same cycle, not a separate restaurant: simpler words, large print, two plated choices a meal shown with pictures so residents can point, and finger foods marked.</p>
+          <p>The Lantern (memory care) menu is the same {weekly ? "weekly menu" : "cycle"}, not a separate restaurant: simpler words, large print, two plated choices a meal shown with pictures so residents can point, and finger foods marked.</p>
           <p>Soft, chopped and puréed versions are noted as available. No resident’s own diet appears here; that stays with the care team.</p>
         </Help>
       </div>

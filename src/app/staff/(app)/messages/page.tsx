@@ -10,9 +10,9 @@ import { getStaffCommunity } from "@/data/staff/server";
 import "@/app/staff/automations.css";
 import { Icon } from "@/components/Icon";
 import { AnnounceForm } from "@/components/staff/portal/AnnounceForm";
-import { AutoSummaryCard } from "@/components/staff/portal/AutoSummary";
+import { MessagesSentCard } from "@/components/staff/portal/AutoSummary";
 import { Badge } from "@/components/staff/ui";
-import { automationProblems, weekSummary } from "@/data/staff/automations";
+import { alphaProblems, messagesSent } from "@/data/staff/messagesAlpha";
 import { announceSetup } from "@/data/staff/post";
 import { accessOf, type StaffRole } from "@/data/staff/shared";
 import type { CommunitySlug } from "@/lib/sites";
@@ -47,7 +47,9 @@ function AlphaMessages({ slug, as, mine }: { slug: CommunitySlug; as: StaffRole;
   const setup = announceSetup(slug);
   // By community and care area only: no floors.
   const byArea = { ...setup, audiences: setup.audiences.filter((a) => a.group !== "floor") };
-  const problems = automationProblems(slug).filter((p) => p.kind !== "reply" && (!mine || p.owner === as)).slice(0, 8);
+  // What alpha sends (posts, the digest, reminders, alerts) and its delivery problems: no automations, no replies.
+  const all = alphaProblems(slug, as, mine);
+  const problems = all.slice(0, 8);
   const canSend = accessOf(as, "post") === "full";
   return (
     <>
@@ -61,7 +63,7 @@ function AlphaMessages({ slug, as, mine }: { slug: CommunitySlug; as: StaffRole;
           )}
         </div>
         <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-          <AutoSummaryCard w={weekSummary(slug, mine ? as : "manager")} link={false} />
+          <MessagesSentCard m={messagesSent(slug, all, mine ? as : "manager")} />
           <section className="sx-card" aria-labelledby="cm-pb-h">
             <header className="sx-card-head"><div><h2 id="cm-pb-h">Delivery problems and opt-outs</h2><p>{mine ? "Your residents’ families" : "Everyone"} · the last 7 days</p></div></header>
             <ul className="pt-week">

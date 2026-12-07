@@ -66,8 +66,13 @@ export interface CycleValue { days: CycleMeal[][][]; once: Record<string, CycleM
  * meal's times for the day and every course. A change goes into the cycle (every time that week comes round) or onto
  * that date only. `periods` are the restaurant's meals and usual times; a day can keep its own times for a meal.
  */
-export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays = {}, source, review, value, onValue, onToStanding, standingName }: {
+export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays = {}, source, review, weekly, value, onValue, onToStanding, standingName }: {
   cycle: { weeks: number; season: string; days: CycleMeal[][][] };
+  /**
+   * Alpha (demo control, staff.menus.cycle): no cycle. A plain weekly menu: this week, and next week when the menu
+   * differs, each day filled in for that date only. No cycle weeks, no upload it was read from.
+   */
+  weekly?: boolean;
   periods: MealPeriod[];
   /** Which week of the rotation this week is (0 for week 1). */
   now: number;
@@ -117,7 +122,7 @@ export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays
       const m = have.find((x) => x.period === p.key);
       return m ? { ...m, courses: { ...m.courses } } : { period: p.key, courses: {} };
     });
-    setDraft({ meals, scope: once[dateOf(w, d)] ? "once" : "cycle", tab: view !== "all" ? view : periods[periods.length - 1]?.key ?? "" });
+    setDraft({ meals, scope: weekly || once[dateOf(w, d)] ? "once" : "cycle", tab: view !== "all" ? view : periods[periods.length - 1]?.key ?? "" });
     setOpen(k);
   };
   const setMeal = (key: string, f: (m: CycleMeal) => CycleMeal) => setDraft((dr) => ({ ...dr, meals: dr.meals.map((m) => (m.period === key ? f(m) : m)) }));
@@ -152,7 +157,7 @@ export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays
     }
     setOpen(null);
     const undo = () => { setDays(before.days); setEdited(before.edited); setOnce(before.once); };
-    say(draft.scope === "cycle" ? (review ? `Saved to cycle week ${w + 1}, ${dayName(fromIso(date))}` : `Saved for ${dayName(fromIso(date))}s ${weeks === 1 ? "every week" : `every ${weeks} weeks`}: ${nextDates(date)} and on`) : `Saved for ${dayName(fromIso(date))}, ${shortDate(fromIso(date))} only. The cycle stays as it was`, undo);
+    say(weekly ? `Saved for ${dayName(fromIso(date))}, ${shortDate(fromIso(date))}` : draft.scope === "cycle" ? (review ? `Saved to cycle week ${w + 1}, ${dayName(fromIso(date))}` : `Saved for ${dayName(fromIso(date))}s ${weeks === 1 ? "every week" : `every ${weeks} weeks`}: ${nextDates(date)} and on`) : `Saved for ${dayName(fromIso(date))}, ${shortDate(fromIso(date))} only. The cycle stays as it was`, undo);
   };
   const resetOnce = (date: string) => {
     const before = once;
@@ -165,7 +170,7 @@ export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays
     <div className="mn-cal">
       <div className="mn-cal-bar">
         <p>
-          {source ? <><Icon name="doc" /> Read from <b>{source}</b>. </> : null}
+          {source && !weekly ? <><Icon name="doc" /> Read from <b>{source}</b>. </> : null}
           {canEdit ? "Click any day to change a meal, its times or its courses." : "Only the kitchen can change it."}
         </p>
         {changes > 0 && <span className="mn-cal-n"><Icon name="edit" /> {changes} {changes === 1 ? "change" : "changes"} saved</span>}
@@ -177,13 +182,14 @@ export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays
         </div>
       )}
 
-      <div className={`mn-cal-g${view === "all" ? "" : " one"}`} role="group" aria-label={`${cycle.season} cycle, ${weeks} ${weeks === 1 ? "week" : "weeks"}, as calendar cards`}>
+      <div className={`mn-cal-g${view === "all" ? "" : " one"}`} role="group" aria-label={weekly ? "The weekly menu, as calendar cards" : `${cycle.season} cycle, ${weeks} ${weeks === 1 ? "week" : "weeks"}, as calendar cards`}>
         <div className="mn-cal-hd" aria-hidden="true">
           <span />
           {DAYS.map((d) => <span key={d}>{d}</span>)}
         </div>
         {/* Rows run as a calendar does: this week first, then each week as it comes round. In setup, plain week order. */}
-        {Array.from({ length: weeks }, (_, r) => (review ? r : (now + r) % weeks)).map((w) => {
+        {/* Weekly (alpha): this week, and next week if it isn't the same menu again. */}
+        {Array.from({ length: weekly ? Math.min(2, weeks) : weeks }, (_, r) => (review ? r : (now + r) % weeks)).map((w) => {
           const rel = (w - now + weeks) % weeks;
           const first = fromIso(dateOf(w, 0));
           const openDay = open?.startsWith(`${w}:`) ? Number(open.split(":")[1]) : null;
@@ -191,8 +197,10 @@ export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays
             <div key={w} className={`mn-cal-wk${w === now && !review ? " now" : ""}`}>
               <div className="mn-cal-row">
                 <span className="mn-cal-wl">
-                  <b>Cycle week {w + 1}</b>
-                  <small>{review ? "" : rel === 0 ? "This week" : rel === 1 ? "Next week" : `From ${shortDate(first)}`}</small>
+                  {weekly ? <><b>{rel === 0 ? "This week" : "Next week"}</b><small>From {shortDate(first)}</small></> : <>
+                    <b>Cycle week {w + 1}</b>
+                    <small>{review ? "" : rel === 0 ? "This week" : rel === 1 ? "Next week" : `From ${shortDate(first)}`}</small>
+                  </>}
                 </span>
                 {days[w].map((_, d) => {
                   const date = dateOf(w, d);
@@ -223,25 +231,25 @@ export function CycleCalendar({ cycle, periods, now, todayIso, canEdit, holidays
                           </span>
                         );
                       })}
-                      {o ? <span className="mn-cal-m">This date only</span> : edited[`${w}:${d}`] ? <span className="mn-cal-m">Changed</span> : null}
+                      {o ? <span className="mn-cal-m">{weekly ? "Changed" : "This date only"}</span> : edited[`${w}:${d}`] ? <span className="mn-cal-m">Changed</span> : null}
                     </>
                   );
                   return canEdit ? (
-                    <button key={d} type="button" className={cls} aria-expanded={openDay === d} aria-label={`Cycle week ${w + 1}, ${dayName(fromIso(date))}${main ? `: ${main.name}` : ""}. Change`} onClick={() => start(w, d)}>{body}</button>
+                    <button key={d} type="button" className={cls} aria-expanded={openDay === d} aria-label={`${weekly ? (rel === 0 ? "This week" : "Next week") : `Cycle week ${w + 1}`}, ${dayName(fromIso(date))}${main ? `: ${main.name}` : ""}. Change`} onClick={() => start(w, d)}>{body}</button>
                   ) : (
                     <div key={d} className={cls}>{body}</div>
                   );
                 })}
               </div>
               {openDay !== null && <DayEditor
-                title={`Cycle week ${w + 1} · ${dayName(fromIso(dateOf(w, openDay)))}${review ? "" : `, ${shortDate(fromIso(dateOf(w, openDay)))}`}`}
+                title={weekly ? `${dayName(fromIso(dateOf(w, openDay)))}, ${shortDate(fromIso(dateOf(w, openDay)))}` : `Cycle week ${w + 1} · ${dayName(fromIso(dateOf(w, openDay)))}${review ? "" : `, ${shortDate(fromIso(dateOf(w, openDay)))}`}`}
                 dayShort={`${dayName(fromIso(dateOf(w, openDay))).slice(0, 3)}, ${shortDate(fromIso(dateOf(w, openDay)))}`}
                 every={every(dateOf(w, openDay))}
                 repeats={`${dayName(fromIso(dateOf(w, openDay))).slice(0, 3)} ${nextDates(dateOf(w, openDay))} and on. Changes the cycle.`}
                 periods={periods}
                 draft={draft}
-                review={review}
-                isOnce={!!once[dateOf(w, openDay)]}
+                review={review || weekly}
+                isOnce={!weekly && !!once[dateOf(w, openDay)]}
                 onTab={(tab) => setDraft((dr) => ({ ...dr, tab }))}
                 onScope={(scope) => setDraft((dr) => ({ ...dr, scope }))}
                 onMeal={setMeal}

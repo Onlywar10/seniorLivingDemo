@@ -10,7 +10,8 @@ import { viewer } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import { siteHref } from "@/data/staff/shared";
 import "@/app/staff/menus.css";
-import { betaOnlyRoute } from "@/lib/demoMode";
+import { alphaMenuBoard } from "@/data/staff/menusAlpha";
+import { betaOnlyRoute, isAlpha } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Menus" };
 
@@ -20,7 +21,9 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
   const sc = await getStaffCommunity();
   if (!sc) return <PickCommunity screen="Menus" />;
   const { s } = sc;
-  const week = menuBoard(s.slug);
+  // Alpha (demo control): a plain weekly menu per restaurant, specials without bookings (src/data/staff/menusAlpha.ts).
+  const alpha = await isAlpha();
+  const week = alpha ? alphaMenuBoard(menuBoard(s.slug)) : menuBoard(s.slug);
   const { room, start } = await searchParams;
   const dining = diningRequests(s.slug);
   const requestsOnly = access === "dining-requests";
@@ -35,7 +38,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
     <>
       <PageHead
         title={requestsOnly ? "Dining requests" : "Menus"}
-        sub={requestsOnly ? "Reservations, guests, holiday meals and requests to the chef, by text." : canEdit ? "The kitchen hands over the menu it already has. Kinlight takes care of everyone else: the website, print, the newsletter, texts and the requests that come back." : `${week.chef} looks after them. Kinlight fills each week from the kitchen’s own menus.`}
+        sub={requestsOnly ? "Reservations, guests, holiday meals and requests to the chef, by text." : canEdit ? (alpha ? "The kitchen fills in each week’s menu. Kinlight takes care of everyone else: the website, print and the newsletter." : "The kitchen hands over the menu it already has. Kinlight takes care of everyone else: the website, print, the newsletter, texts and the requests that come back.") : alpha ? `${week.chef} looks after them, filling in each week’s menu.` : `${week.chef} looks after them. Kinlight fills each week from the kitchen’s own menus.`}
       />
       <MenusDesk
         week={week}

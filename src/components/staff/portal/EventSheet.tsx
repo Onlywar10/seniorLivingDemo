@@ -77,6 +77,14 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
   const noClash = useHidden("staff.calendar.roomClash");
   const oneNote = useHidden("staff.calendar.leaderMaterials");
   const noTags = useHidden("staff.calendar.planning");
+  // Attendance by a tap list or a photo of the sign-in sheet (no check-in cards), and sign-ups from Your week or the desk.
+  const noCards = useHidden("staff.calendar.checkInCards");
+  const noTextSignups = useHidden("staff.calendar.textSignups");
+  const signedVia = (why?: string) => (!noTextSignups || !why ? why
+    : /^(Replied YES|Said YES|Invited by interest)/.test(why) ? "Signed up on Your week"
+    : /^Family asked/.test(why) ? "Signed up at the desk" : why);
+  // Alpha: one staff-only notes field, not a thread. Starts from the notes already there, less the waitlist check.
+  const [oneText, setOneText] = useState(() => (e.notes ?? []).filter((n) => !/waitlist/i.test(n.text)).map((n) => n.text.replace(/ for anyone without their check-in card/, "")).join("\n"));
   const setLeader = useSetLeader();
   const d = fromIso(e.date);
   const [taking, setTaking] = useState(attendFocus);
@@ -178,13 +186,13 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
     <section className="pt-ev-sec pc-attend-first" id="pc-attendance" key="attend">
       <h3>Attendance</h3>
       {phase === "before" ? (
-        <p className="sx-hint pc-oneline"><Icon name="clock" /> {isToday ? `Take attendance from ${opensAt}, 15 minutes before it starts.` : "Take attendance from 15 minutes before it starts."}{e.lantern ? "" : " Or scan residents’ check-in cards at the door."}</p>
+        <p className="sx-hint pc-oneline"><Icon name="clock" /> {isToday ? `Take attendance from ${opensAt}, 15 minutes before it starts.` : "Take attendance from 15 minutes before it starts."}{e.lantern || noCards ? "" : " Or scan residents’ check-in cards at the door."}</p>
       ) : e.came ? (
         <>
           <p><b>{e.came.n}</b> came · {e.came.of} said yes</p>
           <div className="pc-split">
-            <div><b>{e.came.qr}</b><span>{e.lantern ? "Cards not used" : "Card scans"}</span></div>
-            <div><b>{e.came.staff}</b><span>{e.came.how === "tap" ? `Tapped in by ${first(e.came.by)}` : `Paper sheet, by ${first(e.came.by)}`}</span></div>
+            {!noCards && <div><b>{e.came.qr}</b><span>{e.lantern ? "Cards not used" : "Card scans"}</span></div>}
+            <div><b>{noCards ? e.came.n : e.came.staff}</b><span>{e.came.how === "tap" ? `Tapped in by ${first(e.came.by)}` : `Paper sheet, by ${first(e.came.by)}`}</span></div>
             <div><b>{Math.max(0, e.came.of - e.came.n)}</b><span>Said yes, didn’t come</span></div>
           </div>
         </>
@@ -194,7 +202,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
           booked={attendList}
           bookedLabel={e.cap ? "Booked" : "Said yes"}
           everyone={residents.filter((r) => (lantern.includes(r) ? !!e.lantern : !e.lantern))}
-          qrIn={qrIn}
+          qrIn={noCards ? [] : qrIn}
           onSaved={(n, names) => {
             onChange({ ...e, came: { n, of: Math.max(n, attendList.length), qr: 0, staff: n, how: "tap", by: me }, cameNames: names });
             setTaking(false);
@@ -203,7 +211,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
         />
       ) : (
         <div className="pt-act">
-          {qrIn.length > 0 && <span className="sx-hint">{qrIn.length} checked in by card so far.</span>}
+          {!noCards && qrIn.length > 0 && <span className="sx-hint">{qrIn.length} checked in by card so far.</span>}
           <button type="button" className="sx-btn sx-btn-primary sx-btn-lg" onClick={() => setTaking(true)}><Icon name="users" /> Take attendance</button>
         </div>
       )}
@@ -293,7 +301,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
       </p>
       <ul className="pc-people">
         {signed.map((x) => (
-          <li key={x.name} className="signed"><span><ResidentLink name={x.name} /><small>{x.why}</small></span><span className="pc-ppl-s"><Icon name="check" /> {noSeats ? "Signed up" : e.cap ? "Booked" : "Said yes"}</span></li>
+          <li key={x.name} className="signed"><span><ResidentLink name={x.name} /><small>{signedVia(x.why)}</small></span><span className="pc-ppl-s"><Icon name="check" /> {noSeats ? "Signed up" : e.cap ? "Booked" : "Said yes"}</span></li>
         ))}
         {!noInvites && interested.filter((x) => x.status === "invited").map((x) => (
           <li key={x.name}><span><ResidentLink name={x.name} /><small>{x.why}</small></span><span className="pc-ppl-s invited"><Icon name="sms" /> Invited</span></li>
@@ -330,6 +338,17 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
   const notesSec = !readOnly && (
     <section className="pt-ev-sec" key="notes">
       <h3>Notes <span className="po-tag">Only staff</span> <Help label="About notes"><p>{oneNote ? "For you and whoever leads it." : "For you and whoever leads it: what to bring, how to set up, and anything about the people coming."} Never published, sent or shown to families.</p></Help></h3>
+      {oneNote ? (
+        <form className="pc-note-add sx-form" onSubmit={(ev) => {
+          ev.preventDefault();
+          const text = oneText.trim();
+          onChange({ ...e, notes: text ? [{ id: `${e.id}-note`, by: me, when: "Just now", kind: "setup", text }] : [] });
+          say(text ? "Notes saved. Only staff see them." : "Notes cleared.");
+        }}>
+          <label><span className="vh">Notes</span><textarea rows={4} value={oneText} onChange={(ev) => setOneText(ev.target.value)} placeholder="Anything whoever leads it should know" /></label>
+          <div className="pt-act"><button type="submit" className="sx-btn sx-btn-sm sx-btn-primary"><Icon name="check" /> Save notes</button></div>
+        </form>
+      ) : <>
       {(e.notes ?? []).length ? (
         <ul className="pc-notes">
           {(e.notes ?? []).map((n) => (
@@ -368,6 +387,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
         <label><span className="vh">New note</span><textarea rows={2} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder={oneNote ? "Anything whoever leads it should know" : noteKind === "materials" ? "Bring the large-print song sheets" : noteKind === "setup" ? "Chairs in a half circle by the window" : "Walter wants to sit near the front"} /></label>
         <div className="pt-act"><button type="submit" className="sx-btn sx-btn-sm sx-btn-primary" disabled={!note.trim() && !(noteKind === "materials" && files.length)}><Icon name="plus" /> Add note</button></div>
       </form>
+      </>}
     </section>
   );
 

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../Icon";
 import { Badge } from "../ui";
 import { CheckInCard } from "./Qr";
+import { useHidden } from "../../demo/DemoMode";
 
 export interface AttendanceEvent { id: string; title: string; when: string; place: string; lantern?: boolean }
 
@@ -24,8 +25,10 @@ export function Attendance({ ev, booked, bookedLabel = "Booked", everyone, qrIn 
   onSaved: (n: number, names: string[]) => void;
 }) {
   const [mode, setMode] = useState<Mode>("tap");
-  const [here, setHere] = useState<Set<string>>(() => new Set(qrIn));
-  const [byQr, setByQr] = useState<Set<string>>(() => new Set(qrIn));
+  // Alpha (demo control, staff.calendar.checkInCards): a tap list or a photo of the sign-in sheet, no card scans.
+  const noCards = useHidden("staff.calendar.checkInCards");
+  const [here, setHere] = useState<Set<string>>(() => new Set(noCards ? [] : qrIn));
+  const [byQr, setByQr] = useState<Set<string>>(() => new Set(noCards ? [] : qrIn));
   const [extra, setExtra] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [full, setFull] = useState(false);
@@ -73,7 +76,7 @@ export function Attendance({ ev, booked, bookedLabel = "Booked", everyone, qrIn 
     <div className="at2">
       <div className="sx-seg at2-modes" role="group" aria-label="How to take attendance">
         <button type="button" aria-pressed={mode === "tap"} onClick={() => setMode("tap")}><Icon name="check" /> Tap list</button>
-        {!ev.lantern && <button type="button" aria-pressed={mode === "qr"} onClick={() => setMode("qr")}><Icon name="phone" /> Scan cards</button>}
+        {!ev.lantern && !noCards && <button type="button" aria-pressed={mode === "qr"} onClick={() => setMode("qr")}><Icon name="phone" /> Scan cards</button>}
         <button type="button" aria-pressed={mode === "photo"} onClick={() => setMode("photo")}><Icon name="image" /> Photo of the sheet</button>
         <button type="button" disabled aria-disabled="true" title="Coming in Beta"><Icon name="sms" /> Voice <small>Beta</small></button>
       </div>

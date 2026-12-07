@@ -9,6 +9,7 @@ import { Badge } from "../ui";
 import { Help } from "./Help";
 import type { CycleValue } from "./MenusCalendar";
 import type { LiveMenu } from "./MenusToday";
+import { useHidden } from "../../demo/DemoMode";
 
 const spell = (tags?: readonly Tag[]) => (tags ?? []).map((t) => tagLabels[t]).join(" · ");
 type Item = { course: string; name: string; desc?: string; tags?: Tag[]; off?: boolean };
@@ -80,6 +81,10 @@ export function MenuPreview({ v, meals, cycle, standing, daily, live, holidays, 
   todayIso: string; community: string; optIns: number; onClose: () => void;
 }) {
   const [ch, setCh] = useState<Channel>("website");
+  // Alpha (demo control): no morning menu text or answers by text (so no Phone view), and no booking meals.
+  const noMorningText = useHidden("staff.menus.morningText");
+  const noBookings = useHidden("staff.menus.bookings");
+  const channels = CHANNELS.filter((c) => !(noMorningText && c.key === "phone"));
   const [day, setDay] = useState(todayIso);
   const t0 = fromIso(todayIso);
   const week = Array.from({ length: 7 }, (_, i) => iso(addDays(t0, i)));
@@ -133,7 +138,7 @@ export function MenuPreview({ v, meals, cycle, standing, daily, live, holidays, 
       <div className="sx-card-body">
         <div className="mp-bar">
           <div className="sx-tabs" role="tablist" aria-label="Preview as">
-            {CHANNELS.map((c) => <button key={c.key} type="button" role="tab" aria-selected={ch === c.key} onClick={() => setCh(c.key)}>{c.label}{c.beta && <small className="mn-tabn"> · Beta</small>}</button>)}
+            {channels.map((c) => <button key={c.key} type="button" role="tab" aria-selected={ch === c.key} onClick={() => setCh(c.key)}>{c.label}{c.beta && <small className="mn-tabn"> · Beta</small>}</button>)}
           </div>
           <label className="mp-day">Day
             <select value={day} onChange={(e) => setDay(e.target.value)}>
@@ -149,15 +154,15 @@ export function MenuPreview({ v, meals, cycle, standing, daily, live, holidays, 
               <div className="mp-web-body">
                 <h4>{name}</h4>
                 <div className="mp-days">{week.map((d) => <button key={d} type="button" aria-pressed={d === day} onClick={() => setDay(d)}>{d === todayIso ? "Today" : dayName(fromIso(d)).slice(0, 3)}</button>)}</div>
-                {dv.holiday && <p className="mp-hol"><Icon name="star" /> {dv.holiday}: reply to your Sunday email or text {name} to reserve</p>}
+                {dv.holiday && <p className="mp-hol"><Icon name="star" /> {dv.holiday}{noBookings ? "" : `: reply to your Sunday email or text ${name} to reserve`}</p>}
                 {itemsOf(dv)}
                 {standingBlock}
-                <p className="mp-book"><Icon name="sms" /> Text {name} to reserve, or reply to your Sunday email.</p>
+                {!noBookings && <p className="mp-book"><Icon name="sms" /> Text {name} to reserve, or reply to your Sunday email.</p>}
               </div>
             </div>
           )}
 
-          {ch === "phone" && (
+          {ch === "phone" && !noMorningText && (
             <div className="mp-phones">
               <figure className="mp-phone">
                 <figcaption>“What’s for dinner”, each morning (opt-in)</figcaption>
@@ -189,7 +194,7 @@ export function MenuPreview({ v, meals, cycle, standing, daily, live, holidays, 
                 <div className="mp-mail-hol">
                   <b>{upcoming.name}</b> · {upcoming.label}{upcoming.hours ? ` · ${upcoming.hours}` : ""}
                   <p>{upcoming.items.slice(0, 4).join(" · ")}</p>
-                  <p>Reply to this email or text {name} to book.{upcoming.booking ? ` ${upcoming.booking}.` : ""}</p>
+                  {!noBookings && <p>Reply to this email or text {name} to book.{upcoming.booking ? ` ${upcoming.booking}.` : ""}</p>}
                 </div>
               )}
             </div>
