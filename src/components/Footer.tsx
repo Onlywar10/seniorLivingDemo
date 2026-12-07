@@ -6,6 +6,7 @@ import { useCommunity } from "@/lib/community";
 import { communities, communitySlugs } from "@/data/communities";
 import { Logo, Dots } from "./Logo";
 import { Icon } from "./Icon";
+import { ModeSwitch } from "./demo/ModeSwitch";
 import { useDemoMode } from "./demo/DemoMode";
 import { hiddenInAlpha } from "@/data/alphaScope";
 
@@ -79,6 +80,9 @@ export function Footer() {
           <span>
             <span className="licence">{t(site.licence)}</span> · © 2026 {site.operator} · {t("Equal Housing Opportunity")}
           </span>
+          {/* Demo control (alpha or beta), not part of the site. Here rather than the utility bar, which it would wrap,
+              and in the middle of the line so the chat button doesn't cover it. */}
+          <ModeSwitch tone="dark" />
           <nav aria-label={t("Footer")}>
             <Link href="/accessibility">{t("Accessibility")}</Link>
             <Link href="/privacy">{t("Privacy")}</Link>

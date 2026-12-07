@@ -5,7 +5,6 @@ import { useMaybeCommunity } from "@/lib/community";
 import { useT, usePath } from "@/i18n/client";
 import { htmlLang, langNames, localePath, locales } from "@/i18n/config";
 import { Icon } from "./Icon";
-import { ModeSwitch } from "./demo/ModeSwitch";
 
 const sizes: { v: TextSize; aria: string }[] = [
   { v: "md", aria: "Standard text" },
@@ -56,8 +55,6 @@ export function UtilityBar() {
               </a>
             ))}
           </nav>
-          {/* Demo control (alpha or beta), community sites only: the Wrenhaven parent site is the same in both. */}
-          {community && <ModeSwitch tone="dark" />}
         </div>
       </div>
     </div>

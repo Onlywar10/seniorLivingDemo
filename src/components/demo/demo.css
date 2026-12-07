@@ -22,3 +22,7 @@
   .sx-mode .dm-tag { display: none; }
   .sx-mode button { padding: 4px 8px; }
 }
+/* In the community sites' footer, beside Staff sign in: small, so the footer line keeps its height. */
+.footer-bottom .dm-switch { font-size: 12px; align-self: center; }
+.footer-bottom .dm-switch button { min-height: 24px; padding: 2px 9px; }
+.footer-bottom .dm-switch .dm-tag { font-size: 9px; }

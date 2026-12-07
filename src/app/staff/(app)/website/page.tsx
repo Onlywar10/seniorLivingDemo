@@ -277,10 +277,11 @@ function AlphaWebsite({ slug, name, diningOnly }: { slug: Parameters<typeof site
         <ul className="sx-list ws-live">
           {blocks.map((b) => (
             <li key={b.k}>
-              <b>{b.title}</b>
-              <small>{b.from}</small>
-              <Badge tone="good">Automatic</Badge>
-              <a className="sx-btn sx-btn-sm sx-btn-quiet" href={siteHref(slug, b.path)} target="_blank" rel="noopener"><Icon name="eye" /> View</a>
+              <span className="ws-live-t"><b>{b.title}</b><small>{b.from}</small></span>
+              <span className="ws-live-a">
+                <Badge tone="good">Automatic</Badge>
+                <a className="sx-btn sx-btn-sm sx-btn-quiet" href={siteHref(slug, b.path)} target="_blank" rel="noopener"><Icon name="eye" /> View</a>
+              </span>
             </li>
           ))}
         </ul>

@@ -129,3 +129,6 @@
 .ws-approve .pt-act { flex-wrap: wrap; align-items: center; }
 .ws-plan-done { grid-column: 1 / -1; }
 .ws-panel + .ws-kin-solo { margin-top: 18px; }
+/* Alpha's live blocks: title and source on the left; the Automatic badge and a View link on the right. */
+.ws-live-t { display: grid; gap: 2px; min-width: 0; }
+.ws-live-a { display: inline-flex; align-items: center; gap: 8px; }
