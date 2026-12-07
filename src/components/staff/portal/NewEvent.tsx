@@ -31,6 +31,7 @@ import { EventPreview, type Draft } from "./EventPreview";
 import { OffCampus } from "./OffCampus";
 import { ScheduleSide } from "./ScheduleSide";
 import { Auto, Help } from "./Help";
+import { WhereItWent } from "./WhereItWent";
 import { useHidden } from "../../demo/DemoMode";
 
 export { interestsFromTitle };
@@ -224,6 +225,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
   const [startKey, setStartKey] = useState("");
   const [ints, setInts] = useState<Interest[] | null>(p.interests ?? null);
   const [desc, setDesc] = useState<string | null>(editing?.desc ?? p.desc ?? null);
+  const [draftN, setDraftN] = useState(0);
   const [share, setShare] = useState(false);
   const [wantPhotos, setWantPhotos] = useState(p.photos ?? true);
   const [planSel, setPlan] = useState<PlanStep[] | null>(p.plan?.length ? p.plan : null);
@@ -282,7 +284,14 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
     kind === "resident" ? `${f.title}, ${when}.${tripLine}${likes ? ` For residents who enjoy ${likes}.` : ""}${cap ? " Tap I’ll go on your week page, sign up at the front desk, or reply YES to your invite." : ""}${f.cost ? ` Cost: ${f.cost}.` : ""}` :
     kind === "family" ? `${f.title}, ${when}, ${place}. Families are welcome: reply to your text with how many are coming.${f.cost ? ` Cost: ${f.cost}.` : ""}` :
     `${f.title} at ${setup.brand.name}, ${when}, ${place}. Open to everyone: sign up on this page.${f.cost ? ` Cost: ${f.cost}.` : ""}`;
+  // "Draft it for me": other drafts from the same facts, one per press. Always labelled a draft until staff change it.
+  const drafts = !f.title ? [] : [
+    written,
+    `Join us ${place} ${when} for ${f.title}.${likes ? ` A good one for anyone who enjoys ${likes}.` : ""}${f.cost ? ` Cost: ${f.cost}.` : ""}`,
+    `${f.title}: ${when}, ${place}. ${kind === "public" ? "Everyone is welcome." : kind === "family" ? "Bring the family." : "Come along, and bring a friend."}${f.cost ? ` Cost: ${f.cost}.` : ""}`,
+  ];
   const text = desc ?? written;
+  const isDraft = !!f.title && (desc === null || desc === drafts[draftN]);
   // What residents will do with the time: Kinlight's draft until staff change a step.
   const plan = planSel ?? draftPlan({ title: f.title || "The activity", cat: catOf(interests, lantern), start, end, room: offCampus ? undefined : f.room, stops: offCampus ? stops : undefined });
   const setStep = (i: number, patch: Partial<PlanStep>) => setPlan(plan.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -356,6 +365,19 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
         {!editing && saved.repeat && <p className="po-done-stat"><b>{seriesDates(saved.date, saved.pattern, lastSave).length}</b> dates on the calendar · {saved.rule}</p>}
         {saved.template && <p className="po-done-stat"><Icon name="star" /> Kept as a template</p>}
         {!editing && <Auto summary="Everything Kinlight did"><ul>{effects.map((x) => <li key={x}>{x}</li>)}</ul></Auto>}
+        {!editing && !inDrawer && (
+          // Where it goes: an event reaches people as it comes up, not all at once.
+          <WhereItWent
+            title={saved.approval ? `Where it goes once ${setup.approver.first} approves` : "Where it goes"}
+            rows={[
+              { k: "web", label: "Website", detail: saved.kind === "resident" && saved.lantern ? "The calendar page, under Lantern" : "The calendar page · the This week block on the home page" },
+              { k: "text", label: "Texts", detail: "A reminder the day before, to everyone who signs up" },
+              { k: "email", label: "Emails", detail: "No email of its own: it’s in the weekly digest", off: true },
+              { k: "digest", label: "Digest", detail: saved.newsletter ? `In the digest on ${dayShort(addDays(fromIso(saved.date), -fromIso(saved.date).getUTCDay()))}` : "Not in the digest", off: !saved.newsletter },
+              { k: "print", label: "Printed", detail: `On the printed calendar, in standard and large print (${setup.delivery.print} copies from the front desk)` },
+            ]}
+          />
+        )}
         <div className="pt-act">
           {back && <Link className="sx-btn sx-btn-primary" href={back.href}><Icon name="left" /> {back.label}</Link>}
           {!saved.approval && <Link className={`sx-btn${back ? "" : " sx-btn-primary"}`} href={site("/calendar")} target="_blank"><Icon name="globe" /> See it on the website</Link>}
@@ -464,7 +486,13 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
         <input value={f.cost} onChange={set("cost")} placeholder="Free" inputMode="decimal" />
       </label>
       <label className="po-written">
-        <span className="po-lbl">Description</span>
+        <span className="po-lbl">
+          Description
+          {isDraft && <span className="po-ai"><Icon name="sparkle" /> AI draft: check it before posting</span>}
+          <button type="button" className="po-draft-btn" disabled={!f.title} title={f.title ? undefined : "Give it a title first"} onClick={(ev) => { ev.preventDefault(); const n = (draftN + 1) % drafts.length; setDraftN(n); setDesc(drafts[n]); }}>
+            <Icon name="wand" /> Draft it for me
+          </button>
+        </span>
         <textarea aria-label="Description" rows={3} value={text} onChange={(ev) => setDesc(ev.target.value)} placeholder="Written once there’s a title." />
       </label>
       {!noPlan && <fieldset className="po-field po-plan">

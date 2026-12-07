@@ -190,3 +190,9 @@
 @media (prefers-reduced-motion: reduce) { .nl-stories.is-dragging > .nl-story, .nl-stories.is-dragging > .nl-story.dragging.settling { transition: none; } }
 .nl-stories.is-dragging { user-select: none; cursor: grabbing; }
 .nl-stories.is-dragging .nl-grip { cursor: grabbing; }
+
+/* "Draft it for me" above a section being rewritten (the same button as on Post). */
+.nl-draft-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.nl-draft-bar .po-draft-btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--green-deep); background: #fff; border: 1px solid var(--sx-line); border-radius: 999px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+.nl-draft-bar .po-draft-btn:hover { border-color: var(--green); background: var(--green-tint); }
+.nl-draft-bar .po-draft-btn .icon { width: 14px; height: 14px; }

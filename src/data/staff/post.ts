@@ -3,13 +3,14 @@
 // worked). Server Components only (it reads every community).
 import { communities, type CommunitySlug } from "@/data/communities";
 import { kindOf, type Cat, type EventKind, type Tag } from "@/data/shared";
-import { addDays, dayName, dayShort, fmtTime, fromIso, hash, iso, monthName, shortDate, sundayOf, today } from "@/lib/clock";
+import { addDays, dayName, dayShort, fmtTime, fromIso, hash, iso, monthName, nowMinutes, shortDate, sundayOf, today } from "@/lib/clock";
 import { suggestions } from "./alpha";
 import { INTERESTS, engagement, eventInterests, todayActivities, whatWorked, type Interest } from "./engage";
 import { areasOf } from "./areas";
 import { getStaffData } from "./index";
 import { residents } from "./portal";
-import { fitnessKey, type StaffRole } from "./shared";
+import { residentChannel } from "./automations";
+import { ago, fitnessKey, type StaffRole } from "./shared";
 
 const first = (n = "") => n.split(" ")[0];
 
@@ -41,6 +42,8 @@ export interface NewEventSetup {
   areas: string[];
   /** Staff who can lead an activity, and who's adding it (the default leader). */
   staff: string[]; me: string;
+  /** For "Where it went" once it's on the calendar. */
+  delivery: Delivery;
 }
 export interface PastEvent extends EventSample { label: string; date: string; cap?: number }
 
@@ -57,6 +60,7 @@ export function newEventSetup(slug: CommunitySlug, as: StaffRole): NewEventSetup
   const room = rooms.find((r) => /living|club/i.test(r)) ?? rooms[0];
   return {
     brand: { name: s.brand.name, short: s.brand.short, domain: s.brand.domain, phone: s.brand.phone },
+    delivery: deliveryOf(slug),
     rooms, shared, busy, invitees, interests: [...INTERESTS], todayIso: iso(t),
     approver: { name: approver, first: first(approver) }, isApprover: as === "manager", families: s.community.families,
     sample: pickSample(invitees, room),
@@ -335,6 +339,8 @@ export interface AnnounceSetup {
   /** Rooms, for "new room" when an event changes. */
   rooms: string[];
   todayIso: string;
+  /** For "Where it went" once it's sent. */
+  delivery: Delivery;
 }
 
 export function announceSetup(slug: CommunitySlug): AnnounceSetup {
@@ -366,6 +372,7 @@ export function announceSetup(slug: CommunitySlug): AnnounceSetup {
     languages: s.languages,
     rooms: Object.values(c.rooms),
     todayIso: iso(today()),
+    delivery: deliveryOf(slug),
   };
 }
 
@@ -448,4 +455,99 @@ export function planHelp(slug: CommunitySlug): PlanHelp {
     ],
     ideas: suggestions(slug).filter((x) => x.status === "New" || x.status === "Planned").slice(0, 4).map((x) => ({ id: x.id, title: ideaTitle(x.text), text: x.text, who: x.who, votes: x.votes, status: x.status })),
   };
+}
+
+/* ------------------------------------------------------------ where it went (Post) */
+
+/**
+ * What a post reaches besides the people it's sent to, for "Where it went": how texts and emails usually land this
+ * week, how many residents chose print, and when the next weekly digest goes. From the community's own numbers.
+ */
+export interface Delivery {
+  deliveredRate: number; openRate: number;
+  /** Of the people a post reaches, the share who get it by text (the rest by email). */
+  textShare: number;
+  /** Residents who chose print: a copy from the front desk. */
+  print: number; largePrint: number;
+  /** The next weekly digest: "Sun, Dec 13". */
+  digest: string;
+}
+
+export function deliveryOf(slug: CommunitySlug): Delivery {
+  const s = getStaffData(slug);
+  const names = [...new Set([...s.residentNames, ...s.lanternNames])];
+  const onFile = new Set(s.contacts.map((c) => c.resident));
+  const print = names.filter((n) => residentChannel(n, s.lanternNames.includes(n), onFile.has(n)) === "Print only").length;
+  const texting = s.contacts.filter((c) => c.sms && c.channel !== "Email").length;
+  const t = today();
+  return {
+    deliveredRate: s.weekKpis.deliveredRate, openRate: s.weekKpis.openRate,
+    textShare: s.contacts.length ? texting / s.contacts.length : 0.6,
+    print, largePrint: Math.round(print * 0.4),
+    digest: dayShort(addDays(t, (7 - t.getUTCDay()) % 7 || 7)),
+  };
+}
+
+/** One line of "Where it went": website, texts, emails, digest, print. `off` when it didn't go that way. */
+export interface WentRow { k: "web" | "text" | "email" | "digest" | "print"; label: string; detail: string; off?: boolean }
+export interface RecentPost { id: string; title: string; by: string; when: string; audience: string; rows: WentRow[] }
+
+/** The last few things posted, each with where it went: from what was actually sent (delivered, opened). */
+export function recentPosts(slug: CommunitySlug, n = 5): RecentPost[] {
+  const s = getStaffData(slug);
+  const d = deliveryOf(slug);
+  const t = today();
+  // Minutes since the last digest went (Sunday, 5 pm): anything older than this was in it.
+  const raw = t.getUTCDay() * 1440 + nowMinutes() - 17 * 60;
+  const sinceDigest = raw < 0 ? raw + 7 * 1440 : raw;
+  const lastDigest = dayShort(addDays(t, -t.getUTCDay() - (raw < 0 ? 7 : 0)));
+  return s.sends.slice(0, n).map((x) => {
+    const digest = /digest/i.test(x.channels);
+    const lantern = /lantern/i.test(x.audience);
+    const texting = /text/i.test(x.channels) && !digest;
+    const emailing = /email/i.test(x.channels);
+    const texts = texting ? (emailing ? Math.round(x.sent * d.textShare) : x.sent) : 0;
+    const emails = x.sent - texts;
+    const tDel = x.sent ? Math.round((x.delivered * texts) / x.sent) : 0;
+    const eDel = x.delivered - tDel;
+    const web = digest ? "The public sections, on the newsletter page"
+      : lantern ? "" // Lantern news stays off the public website.
+      : /photos/i.test(x.title) ? "Photos page gallery · the Recent news block on the home page"
+      : /calendar/i.test(x.title) ? "Calendar page · the This week block on the home page"
+      : "News page · the Recent news block on the home page";
+    const rows: WentRow[] = [
+      { k: "web", label: "Website", detail: web || "Kept off the public website", off: !web },
+      { k: "text", label: "Texts", detail: texts ? `${texts} sent · ${tDel} delivered` : "No texts", off: !texts },
+      { k: "email", label: "Emails", detail: emails ? `${emails} sent · ${eDel} delivered · ${Math.min(x.opened, eDel)} opened` : "No emails", off: !emails },
+      { k: "digest", label: "Digest", detail: digest ? "This is the digest" : lantern ? "Not in the digest (Lantern families only)" : x.mins > sinceDigest ? `In the digest on ${lastDigest}` : `In the next digest, ${d.digest}`, off: lantern },
+      { k: "print", label: "Printed", detail: lantern ? "A copy for each Lantern resident’s room" : `${d.print} copies from the front desk (${d.largePrint} large print)` },
+    ];
+    return { id: x.id, title: x.title, by: s.people[x.by]?.name ?? x.by, when: ago(x.mins), audience: x.audience, rows };
+  });
+}
+
+/* ------------------------------------------------------------ a photo post (Post) */
+
+export interface PhotoPostSetup {
+  kit: PhotoKit;
+  /** Who is in each of the community's own photos, and whether their photo consent is on file. */
+  people: Record<string, { name: string; consent: boolean }[]>;
+  /** Events from the last week (and today's), newest first: the one the photos belong to. */
+  events: { id: string; title: string; label: string; lantern: boolean }[];
+  delivery: Delivery;
+}
+
+export function photoPostSetup(slug: CommunitySlug, as: StaffRole): PhotoPostSetup {
+  const s = getStaffData(slug);
+  const c = communities[slug];
+  const t = today();
+  const kit = photoKit(slug, as);
+  const people = Object.fromEntries(s.photoPresets.map((p) => [p.k, p.people.map((x) => ({ name: x.name, consent: kit.consent[x.name] ?? x.consent }))]));
+  const now = nowMinutes();
+  const events = c.staffEventsBetween(addDays(t, -6), 7, iso(t)).flatMap((d) => d.events)
+    .filter((e) => e.date < iso(t) || e.start <= now)
+    .sort((a, b) => (a.date === b.date ? b.start - a.start : a.date < b.date ? 1 : -1))
+    .slice(0, 14)
+    .map((e) => ({ id: `${e.id}@${e.date}`, title: e.title, label: `${e.title} · ${e.date === iso(t) ? "today" : dayShort(fromIso(e.date))}, ${fmtTime(e.start)}`, lantern: !!e.lantern }));
+  return { kit, people, events, delivery: deliveryOf(slug) };
 }

@@ -36,7 +36,7 @@ export function NewsletterDesk({ issue, me, as, canApprove, viaCard }: { issue: 
   const [stories, setStories] = useState<Live[]>(() =>
     issue.stories.map((s) => ({ ...s, cur: s.changed?.text ?? s.text, photoCur: s.photo, removed: false, by: s.changed ? first(s.changed.by) : undefined, changes: s.changed ? [`rewrote it, ${s.changed.when}`] : [], showOrig: false })),
   );
-  const [edit, setEdit] = useState<{ id: string; text: string } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; text: string; draft?: number } | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
   const [version, setVersion] = useState<"family" | "public">("family");
@@ -325,7 +325,11 @@ export function NewsletterDesk({ issue, me, as, canApprove, viaCard }: { issue: 
 
                     {edit?.id === s.id ? (
                       <form className="sx-form nl-edit" onSubmit={(e) => { e.preventDefault(); const text = edit.text.trim(); if (text && text !== s.cur) change(s.id, (x) => mark({ ...x, cur: text }, "rewrote it"), "Saved"); setEdit(null); }}>
-                        <label><span className="vh">Rewrite {s.title}</span><textarea value={edit.text} onChange={(e) => setEdit({ id: s.id, text: e.target.value })} rows={4} /></label>
+                        <p className="nl-draft-bar">
+                          <button type="button" className="po-draft-btn" onClick={() => { const n = (edit.draft ?? -1) + 1; setEdit({ id: s.id, text: draftStory(s, visible, issue, n), draft: n }); }}><Icon name="wand" /> Draft it for me</button>
+                          {edit.draft !== undefined && edit.text === draftStory(s, visible, issue, edit.draft) && <Badge tone="info"><Icon name="sparkle" /> AI draft: check it before saving</Badge>}
+                        </p>
+                        <label><span className="vh">Rewrite {s.title}</span><textarea value={edit.text} onChange={(e) => setEdit({ id: s.id, text: e.target.value, draft: edit.draft })} rows={4} /></label>
                         <p className="pt-act"><button type="submit" className="sx-btn sx-btn-primary sx-btn-sm"><Icon name="check" /> Save</button><button type="button" className="sx-btn sx-btn-sm" onClick={() => setEdit(null)}>Cancel</button></p>
                       </form>
                     ) : (
@@ -513,6 +517,28 @@ function AddSection({ events, onAdd, onClose }: { events: Addable[]; onAdd: (a: 
       </div>
     </div>
   );
+}
+
+/**
+ * "Draft it for me" in a section being rewritten: a fresh draft from the same facts. The director's note is drafted
+ * from the week's other sections (what was posted this week); a section with events lists them; anything else is a
+ * shorter version of what Kinlight wrote. Templated: staff always edit before saving.
+ */
+function draftStory(s: Live, stories: Live[], issue: Issue, n: number): string {
+  const others = stories.filter((x) => x.id !== s.id && x.kind !== "note").map((x) => x.title.replace(/[.:]$/, ""));
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const sentences = s.text.split(/(?<=[.!?])\s+/);
+  if (s.kind === "note") {
+    const picks = others.slice(n % 2 ? 2 : 0, (n % 2 ? 2 : 0) + 3);
+    return n % 2
+      ? `What a week at ${issue.community}. ${picks.length ? `In this issue: ${list(picks.map((x) => x.toLowerCase()))}.` : ""} Thank you to everyone who joined in, and to the families who came to visit.`
+      : `Hello from ${issue.community}! This week brought ${list(picks.map((x) => x.toLowerCase()))}. There’s more below, and next week’s calendar is at the end. See you soon.`;
+  }
+  if (s.items?.length) {
+    const its = s.items.slice(0, 4).map((it) => `${it.title} (${it.when}${it.place ? `, ${it.place}` : ""})`);
+    return n % 2 ? `Coming up: ${list(its)}. Everyone is welcome.` : `${s.title}: ${list(its)}. We hope to see you there.`;
+  }
+  return n % 2 ? sentences.slice(0, 1).join(" ") : sentences.slice(0, 2).join(" ");
 }
 
 /** How last week's issue did: opened under the one-line summary at the top. A sent issue is locked; send a correction. */

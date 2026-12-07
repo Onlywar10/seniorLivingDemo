@@ -6,10 +6,11 @@
 // sends it by text and email in each person's language and updates the website. All data comes in by props; nothing
 // is sent from this browser.
 import { useMemo, useState } from "react";
-import type { AnnounceSetup, Audience } from "@/data/staff/post";
+import type { AnnounceSetup, Audience, WentRow } from "@/data/staff/post";
 import { addDays, dayName, fromIso, iso, monthName } from "@/lib/clock";
 import { Icon } from "../../Icon";
 import { Auto, Help } from "./Help";
+import { WhereItWent } from "./WhereItWent";
 
 /** One of today's (or tomorrow's) events that changed. */
 export interface AnnounceEvent { id: string; title: string; day: "Today" | "Tomorrow"; time: string; place: string; booked: number; families: number }
@@ -34,6 +35,21 @@ const BOOKED = "booked";
 const longDay = (s: string) => { const d = fromIso(s); return `${dayName(d)}, ${monthName(d)} ${d.getUTCDate()}`; };
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const to12 = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+/**
+ * "Draft it for me": a full announcement from the few words typed, in the community's voice. Templated, and always a
+ * draft: it says so until staff change it, and nothing goes out until they press Send.
+ */
+function draftFrom(note: string, s: AnnounceSetup, n: number): string {
+  const said = note.trim().replace(/[.!\s]+$/, "");
+  const body = said.charAt(0).toUpperCase() + said.slice(1);
+  const drafts = [
+    `${body}. We’re sorry for any trouble, and thank you for your patience. Questions? Call the front desk at ${s.phone}.`,
+    `A note from ${s.short}: ${body.charAt(0).toLowerCase() + body.slice(1)}. If you have any questions, the front desk is happy to help at ${s.phone}.`,
+    `Please note: ${body.charAt(0).toLowerCase() + body.slice(1)}. We’ll let you know as soon as anything changes. Thank you!`,
+  ];
+  return drafts[n % drafts.length];
+}
+
 /** About how long texts and emails take to reach everyone. */
 const minutesFor = (n: number) => Math.min(6, Math.max(1, Math.ceil(Math.sqrt(n) / 2)));
 
@@ -55,6 +71,8 @@ export function AnnounceForm({ setups, event, card = false, onSent, onClose }: A
   const [urgent, setUrgent] = useState(false);
   const [web, setWeb] = useState(true);
   const [sent, setSent] = useState<AnnounceResult | null>(null);
+  // "Draft it for me": how many drafts so far (each press gives the next one), and the note it was written from.
+  const [drafts, setDrafts] = useState<{ n: number; from: string; text: string } | null>(null);
 
   // Floors differ from one community to the next, so floors are only offered for one community.
   const audiences = where === "all" ? base.audiences.filter((a) => a.group !== "floor") : base.audiences;
@@ -113,6 +131,7 @@ export function AnnounceForm({ setups, event, card = false, onSent, onClose }: A
           </div>
         </div>
         <blockquote className="af-quote">{sent.text}</blockquote>
+        {!event && card && <WhereItWent rows={wentRows(sent, base, urgent, where === "all")} />}
         <Auto summary="What Kinlight did">
           <ul>
             <li>Text or email to each person, in their own language ({andList(langs)}).</li>
@@ -123,7 +142,7 @@ export function AnnounceForm({ setups, event, card = false, onSent, onClose }: A
           </ul>
         </Auto>
         <div className="pt-act">
-          {!event && <button type="button" className="sx-btn sx-btn-primary" onClick={() => { setSent(null); setOwn(""); setUrgent(false); }}><Icon name="plus" /> Another announcement</button>}
+          {!event && <button type="button" className="sx-btn sx-btn-primary" onClick={() => { setSent(null); setOwn(""); setUrgent(false); setDrafts(null); }}><Icon name="plus" /> Another announcement</button>}
           {onClose && <button type="button" className="sx-btn" onClick={onClose}>Done</button>}
         </div>
       </div>
@@ -152,6 +171,25 @@ export function AnnounceForm({ setups, event, card = false, onSent, onClose }: A
         <span className="af-lbl">
           {event ? "The message" : "What is it?"}
           {event && <span className="po-ai"><Icon name="sparkle" /> {own === null ? "AI wrote this" : "Changed by you"}</span>}
+          {!event && drafts && <span className="po-ai"><Icon name="sparkle" /> {own === drafts.text ? "AI draft: check it before sending" : "Changed by you"}</span>}
+          {!event && (
+            <button
+              type="button"
+              className="po-draft-btn"
+              disabled={!text.trim()}
+              title={text.trim() ? undefined : "Type a few words first"}
+              onClick={() => {
+                // Redrafting keeps working from the words first typed, not from the last draft.
+                const from = drafts && own === drafts.text ? drafts.from : text;
+                const n = drafts && own === drafts.text ? drafts.n + 1 : 0;
+                const d = draftFrom(from, base, n);
+                setDrafts({ n, from, text: d });
+                setOwn(d);
+              }}
+            >
+              <Icon name="wand" /> {drafts && own === drafts.text ? "Another draft" : "Draft it for me"}
+            </button>
+          )}
         </span>
         <textarea rows={3} value={text} onChange={(e) => setOwn(e.target.value)} placeholder="Water off on the third floor Tuesday, 9–11 am." required />
       </label>
@@ -220,4 +258,19 @@ export function AnnounceForm({ setups, event, card = false, onSent, onClose }: A
       </div>
     </form>
   );
+}
+
+/** Where an announcement went, the moment it's sent: delivery is counted as it comes in. */
+function wentRows(r: AnnounceResult, s: AnnounceSetup, urgent: boolean, all: boolean): WentRow[] {
+  const d = s.delivery;
+  const people = r.residents + r.families;
+  const texts = Math.round(people * d.textShare);
+  const emails = people - texts;
+  return [
+    { k: "web", label: "Website", detail: r.website ? `${all ? "Each community’s" : `${s.name}’s`} news page · the Recent news block on the home page${urgent ? " · a banner on every page" : ""}` : "Kept off the public website", off: !r.website },
+    { k: "text", label: "Texts", detail: texts ? `${texts} sent · ${Math.round((texts * d.deliveredRate) / 100)} delivered so far` : "No texts", off: !texts },
+    { k: "email", label: "Emails", detail: emails ? `${emails} sent · opens are counted over the next day (usually about ${d.openRate}%)` : "No emails", off: !emails },
+    { k: "digest", label: "Digest", detail: r.website && !urgent ? `In the digest on ${d.digest}, if it’s still showing` : "Not in the digest", off: !r.website || urgent },
+    { k: "print", label: "Printed", detail: r.residents ? `${d.print} copies from the front desk for residents who chose print (${d.largePrint} large print)` : "Not printed: families only", off: !r.residents },
+  ];
 }

@@ -590,3 +590,44 @@ button.ep-ev[aria-pressed="true"] { outline: 2px solid var(--green-deep); outlin
 /* Calendar → Add: the form is in a slide-out, so the calendar sits just left of it (over it on a narrow screen). */
 .sc-side.in-drawer { z-index: 90; }
 @media (min-width: 1040px) { .sc-side.in-drawer { right: min(620px, 100%); border-right: 1px solid var(--sx-line); } }
+
+/* The kinds of post: as many columns as there are kinds (four, or three in alpha), and the two "coming" ones. */
+@media (min-width: 761px) { .po-types { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); } }
+
+/* Where it went: every place a post reached, one line each. */
+.po-went { display: grid; gap: 8px; }
+.po-went h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--sx-ink); }
+.po-went ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--sx-line); border-radius: 12px; background: #fff; }
+.po-went li { display: grid; grid-template-columns: 20px 92px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 12px; font-size: 14px; color: var(--sx-ink-2); }
+.po-went li + li { border-top: 1px solid var(--sx-line); }
+.po-went li .icon { width: 16px; height: 16px; color: var(--green); align-self: center; }
+.po-went li b { color: var(--sx-ink); font-weight: 600; }
+.po-went li.off { color: var(--sx-ink-3); }
+.po-went li.off .icon { color: var(--sx-ink-3); }
+@media (max-width: 560px) { .po-went li { grid-template-columns: 20px minmax(0, 1fr); } .po-went li span { grid-column: 2; } }
+
+/* Recent posts, under the form: each opens to show where it went. */
+.po-recent ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.po-recent li { display: grid; gap: 10px; padding: 0 0 10px; }
+.po-recent li + li { border-top: 1px solid var(--sx-line); padding-top: 10px; }
+.po-recent button { font: inherit; display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 4px 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; min-height: 44px; }
+.po-recent button > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.po-recent button b { font-size: 15px; color: var(--sx-ink); }
+.po-recent button small { font-size: 13px; color: var(--sx-ink-3); }
+.po-recent-go { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 13.5px; font-weight: 600; color: var(--green-deep); }
+.po-recent-go .icon { width: 14px; height: 14px; transition: transform 0.15s; }
+.po-recent button[aria-expanded="true"] .po-recent-go .icon { transform: rotate(180deg); }
+
+/* Photo post: the consent check, before anything else. */
+.po-photo { display: grid; gap: 16px; }
+.po-consent { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--green-tint); font-size: 14px; display: grid; gap: 4px; }
+.po-consent p { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--green-ink); }
+.po-consent p .icon { width: 16px; height: 16px; }
+.po-consent ul { margin: 0; padding-left: 22px; color: var(--sx-ink-2); }
+.po-consent li.no { color: var(--sx-warn-ink, #8a4b00); font-weight: 600; }
+
+/* "Draft it for me": the button beside a text box, and the label on what it wrote. */
+.po-draft-btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--green-deep); background: #fff; border: 1px solid var(--sx-line); border-radius: 999px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+.po-draft-btn:hover:not(:disabled) { border-color: var(--green); background: var(--green-tint); }
+.po-draft-btn:disabled { opacity: 0.55; cursor: default; }
+.po-draft-btn .icon { width: 14px; height: 14px; }

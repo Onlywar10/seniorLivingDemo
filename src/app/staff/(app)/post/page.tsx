@@ -9,26 +9,26 @@ import { communitySlugs } from "@/data/communities";
 import { calendarEvents, pendingEvent } from "@/data/staff/calEvents";
 import { getStaffData } from "@/data/staff";
 import { sectionAccess } from "@/data/staff/access";
-import { announceSetup, ideaPrefill, importSetup, newEventSetup } from "@/data/staff/post";
+import { announceSetup, ideaPrefill, importSetup, newEventSetup, photoPostSetup, recentPosts } from "@/data/staff/post";
 import { getStaffCommunity } from "@/data/staff/server";
 import { previewSetup } from "@/data/staff/weekPage";
 import { fromIso, sundayOf } from "@/lib/clock";
+import { isAlpha } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Post" };
 
-const POST_KINDS: PostKind[] = ["event", "announcement", "import"];
+const POST_KINDS: PostKind[] = ["event", "announcement", "photo", "import"];
 /** Old links still land on the right form. */
-const legacy: Record<string, PostKind> = { change: "announcement", alert: "announcement" };
+const legacy: Record<string, PostKind> = { change: "announcement", alert: "announcement", photos: "photo" };
 
 type Params = { type?: string; event?: string; idea?: string; c?: string; as?: string; edit?: string; date?: string; back?: string; approve?: string };
 
-/** Photos now live on each event in Calendar, resources on the Website, menus in Menus. */
+/** Resources live on the Website, menus in Menus. (Photos are a kind of post again: ?type=photo&event=<id>.) */
 function moved(q: Params): string | undefined {
   const keep = new URLSearchParams();
   if (q.c) keep.set("c", q.c);
   if (q.as) keep.set("as", q.as);
   const tail = (extra?: Record<string, string>) => { const u = new URLSearchParams(keep); for (const [k, v] of Object.entries(extra ?? {})) u.set(k, v); const s = u.toString(); return s ? `?${s}` : ""; };
-  if (q.type === "photos" || q.type === "photo") return `/staff/calendar${tail(q.event ? { event: q.event, photos: "1" } : { photos: "1" })}`;
   if (q.type === "resource" || q.type === "flyer") return `/staff/website${tail()}#resources`;
   if (q.type === "menu") return `/staff/menus${tail()}`;
   return undefined;
@@ -53,7 +53,7 @@ export default async function PostPage({ searchParams }: { searchParams: Promise
         <PageHead title="Post" sub="An announcement to every community at once." />
         {!only && (
           <p className="po-allnote">
-            <span>Events and imports belong to one community:</span>
+            <span>{(await isAlpha()) ? "Events and photos belong to one community:" : "Events and imports belong to one community:"}</span>
             {communitySlugs.map((slug) => { const s = getStaffData(slug); return <span key={slug} className="po-allbtn"><b>{s.brand.name}</b> <OpenCommunity slug={slug} name={s.brand.name} /></span>; })}
           </p>
         )}
@@ -104,6 +104,9 @@ export default async function PostPage({ searchParams }: { searchParams: Promise
         imp={full ? importSetup(slug) : undefined}
         preview={full ? previewSetup(slug) : undefined}
         edit={edit}
+        photo={full ? photoPostSetup(slug, as) : undefined}
+        photoEvent={q.event}
+        recent={recentPosts(slug)}
       />
     </>
   );

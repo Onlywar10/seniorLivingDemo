@@ -1,9 +1,10 @@
 "use client";
 
-// Post: where anything new is created, and where events are changed. Three things: an event, an announcement, or an
-// import (a calendar, a whiteboard, a note or a menu, read by Kinlight). Blog and social posts come later. Edit on an
-// event in Calendar or Today opens here too (?edit=<id>&date=<date>), with the event filled in. Photos live on each
-// event in Calendar; resources on the Website; planning help in Calendar → Plan.
+// Post: where anything new is created, and where events are changed. Four things: an event, an announcement, a photo
+// post (photos from a phone for an event) or an import (a calendar, a whiteboard, a note or a menu, read by Kinlight;
+// beta only). Blog and social posts come later. Edit on an event in Calendar or Today opens here too
+// (?edit=<id>&date=<date>), with the event filled in. Each event's photos are also in Calendar; resources on the
+// Website; planning help in Calendar → Plan. Below the form, Recent posts shows where each of the last few went.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
@@ -11,21 +12,25 @@ import type { Cat } from "@/data/shared";
 import type { CalEvent } from "@/data/staff/calEvents";
 import type { Interest } from "@/data/staff/engage";
 import type { PreviewSetup } from "@/data/staff/pool";
-import type { AnnounceSetup, IdeaPrefill, ImportSetup, NewEventSetup } from "@/data/staff/post";
+import type { AnnounceSetup, IdeaPrefill, ImportSetup, NewEventSetup, PhotoPostSetup, RecentPost } from "@/data/staff/post";
 import { Icon } from "../../Icon";
 import { applyChanges, keyOf, useEventChanges } from "../eventStore";
 import { say, useDecide, useDecisions, useLeaders } from "../store";
 import { AnnounceForm } from "./AnnounceForm";
 import { leaderOf } from "./EventSheet";
 import { NewEvent, type EventPrefill } from "./NewEvent";
+import { useHidden } from "../../demo/DemoMode";
+import { PhotoPost } from "./PhotoPost";
 import { Import } from "./PostImport";
+import { RecentPosts } from "./WhereItWent";
 
-export type PostKind = "event" | "announcement" | "import";
-const POST_KINDS: PostKind[] = ["event", "announcement", "import"];
+export type PostKind = "event" | "announcement" | "photo" | "import";
+const POST_KINDS: PostKind[] = ["event", "announcement", "photo", "import"];
 
-const kinds: Record<PostKind, { label: string; icon: "calendar" | "upload" | "bell"; hint: string }> = {
+const kinds: Record<PostKind, { label: string; icon: "calendar" | "upload" | "bell" | "image"; hint: string }> = {
   event: { label: "Event", icon: "calendar", hint: "One-off or repeating" },
   announcement: { label: "Announcement", icon: "bell", hint: "News that isn’t an event" },
+  photo: { label: "Photo", icon: "image", hint: "From your phone, for an event" },
   import: { label: "Import", icon: "upload", hint: "A calendar, note or menu" },
 };
 const later = [
@@ -52,11 +57,21 @@ export interface PostDeskProps {
   ann: AnnounceSetup[];
   preview?: PreviewSetup;
   edit?: EditTarget;
+  /** Photo posts: the community's photos, photo consent and recent events. */
+  photo?: PhotoPostSetup;
+  /** Preselect the event a photo post is for ("id@date"). */
+  photoEvent?: string;
+  /** The last few posts, for "Where it went". */
+  recent?: RecentPost[];
 }
 
 export function PostDesk(p: PostDeskProps) {
-  const allowed = p.only ?? POST_KINDS;
-  const [kind, setKind] = useState<PostKind>(allowed.includes(p.initial) ? p.initial : allowed[0]);
+  // Import is beta only (alphaScope "staff.post.import"): the Kinlight team brings calendars and menus in by hand.
+  const noImport = useHidden("staff.post.import");
+  const allowed = (p.only ?? POST_KINDS).filter((k) => (k !== "import" || (p.imp && !noImport)) && (k !== "photo" || p.photo));
+  const [chosen, setKind] = useState<PostKind>(allowed.includes(p.initial) ? p.initial : allowed[0]);
+  // Switching the demo to alpha while on Import falls back to the first kind left.
+  const kind = allowed.includes(chosen) ? chosen : allowed[0];
   const [n, setN] = useState(0);
 
   const choose = (k: PostKind) => {
@@ -90,7 +105,9 @@ export function PostDesk(p: PostDeskProps) {
       <div className="po-main">
         {kind === "event" && p.event && <NewEvent key={n} setup={p.event} preview={p.preview} idea={n === 0 ? p.idea : undefined} prefill={n > 0 ? {} : p.prefill} onAnother={() => setN((x) => x + 1)} />}
         {kind === "announcement" && <AnnounceForm card setups={p.ann} />}
+        {kind === "photo" && p.photo && <PhotoPost setup={p.photo} event={p.photoEvent} />}
         {kind === "import" && p.imp && <Import setup={p.imp} eventSetup={p.event} />}
+        {p.recent && <RecentPosts posts={p.recent} />}
       </div>
     </div>
   );
