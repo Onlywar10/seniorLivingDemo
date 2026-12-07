@@ -6,6 +6,7 @@ import { fillIn } from "@/data/staff/autoText";
 import { resolveToken } from "@/data/staff/surveys";
 import { isCommunitySlug } from "@/data/staff/weekPage";
 import { iso, today } from "@/lib/clock";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Survey", robots: { index: false, follow: false } };
 
@@ -14,6 +15,9 @@ export const metadata: Metadata = { title: "Survey", robots: { index: false, fol
  * link already knows who it's for, or is anonymous if the survey is. Shown in the person's own language.
  */
 export default async function SurveyPage({ params }: { params: Promise<{ community: string; token: string }> }) {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("surveyPage", { variant: "bare" });
+  if (gate) return gate;
   const { community, token } = await params;
   if (!isCommunitySlug(community)) notFound();
   const r = resolveToken(community, decodeURIComponent(token));

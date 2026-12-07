@@ -17,6 +17,7 @@ import { getStaffCommunity } from "@/data/staff/server";
 import { accessOf } from "@/data/staff/shared";
 import { mayManage, results, surveyById, surveysOf, trend, type Answer, type Survey } from "@/data/staff/surveys";
 import { communitySlugs } from "@/lib/sites";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Surveys" };
 
@@ -25,6 +26,9 @@ const fill = (s: string, community: string, event?: string) => s.replace("{commu
 /** Every survey's results: response rate, each question's average, the recommend score, results by group (only where
  *  5 or more answered), the trend over each send, and themes from written answers, each linked to its answers. */
 export default async function SurveyResultsPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.reports.extra", { back: "/staff/reports", backLabel: "Back to Reports" });
+  if (gate) return gate;
   const { as, access } = await sectionAccess("reports");
   // Anyone who makes surveys sees the results of their own, even without Reports.
   const own = !access || !mayOpen(access, "surveys");

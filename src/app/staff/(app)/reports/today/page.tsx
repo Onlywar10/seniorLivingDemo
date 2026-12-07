@@ -12,6 +12,7 @@ import { queueAll, roleNames, viewer } from "@/data/staff/portal";
 import { getAlertRules, getAreaState, getStaffCommunity } from "@/data/staff/server";
 import { STAFF_ROLES } from "@/data/staff/shared";
 import { SIGNALS } from "@/data/staff/signals";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Today, measured" };
 
@@ -21,6 +22,9 @@ export const metadata: Metadata = { title: "Today, measured" };
  * A kind of card that's mostly put off rather than done is marked "Consider turning this off".
  */
 export default async function TodayReportPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.reports.extra", { back: "/staff/reports", backLabel: "Back to Reports" });
+  if (gate) return gate;
   const { access } = await sectionAccess("reports");
   if (!access || !mayOpen(access, "today")) return <NotYours section="This report" />;
   const sc = await getStaffCommunity();

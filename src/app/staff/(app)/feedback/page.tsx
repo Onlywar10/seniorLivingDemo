@@ -16,6 +16,7 @@ import { concerns, thankYous } from "@/data/staff/engage";
 import { ideas } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import { roleHolder } from "@/data/staff/website";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 const first = (n = "") => n.split(" ")[0];
 
@@ -29,6 +30,9 @@ const suggestionsHelp = (decide: boolean) => (
 );
 
 export default async function Page() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.feedback");
+  if (gate) return gate;
   const { as, access } = await sectionAccess("feedback");
   if (!access) return <NotYours section="Feedback" />;
   const sc = await getStaffCommunity();

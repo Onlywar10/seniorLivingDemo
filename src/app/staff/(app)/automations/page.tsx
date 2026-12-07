@@ -10,6 +10,7 @@ import { kinlightReplyProblems } from "@/data/staff/messages";
 import { viewer } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import { iso, nowMinutes, today } from "@/lib/clock";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Automations" };
 
@@ -21,6 +22,9 @@ const TABS: DeskTab[] = ["list", "log", "problems", "next", "changes"];
  * sees their own (events and activities, dining, sales and tours, Lantern). Nobody else sees the section.
  */
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; auto?: string; person?: string; status?: string }> }) {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.automations");
+  if (gate) return gate;
   const { as, access } = await sectionAccess("automations");
   if (!access) return <NotYours section="Automations" />;
   const sc = await getStaffCommunity();

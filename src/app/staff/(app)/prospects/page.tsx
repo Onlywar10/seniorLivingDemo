@@ -16,6 +16,7 @@ import { availability } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import { plansForWebsite } from "@/data/staff/website";
 import { addDays, shortDate, today } from "@/lib/clock";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Apartments" };
 
@@ -28,6 +29,9 @@ const waited = (days: number) => (days < 14 ? `${days} day${days === 1 ? "" : "s
  * Tours are booked by visitors themselves, through the website chat and the tour page.
  */
 export default async function ApartmentsPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.prospects");
+  if (gate) return gate;
   const as = await getRole();
   if (!sectionsFor[as].includes("prospects")) return <NotYours section="Apartments" who="your" />;
   const sc = await getStaffCommunity();

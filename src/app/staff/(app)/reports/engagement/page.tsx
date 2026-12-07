@@ -14,6 +14,7 @@ import { sectionAccess } from "@/data/staff/access";
 import type { Attended } from "@/data/staff/engage";
 import { engagementReport } from "@/data/staff/reports";
 import { getStaffCommunity } from "@/data/staff/server";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Engagement" };
 
@@ -32,6 +33,9 @@ function Attendance({ rows, max }: { rows: Attended[]; max: number }) {
 }
 
 export default async function EngagementPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.reports.extra", { back: "/staff/reports", backLabel: "Back to Reports" });
+  if (gate) return gate;
   const { access } = await sectionAccess("reports");
   if (!access) return <NotYours section="Reports" />;
   if (!mayOpen(access, "engagement")) return <NotThisReport title="Engagement" access={access} />;

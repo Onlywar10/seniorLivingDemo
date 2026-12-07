@@ -8,6 +8,7 @@ import { keyPeople } from "@/data/communities/copy/living";
 import "@/components/tools/tools.css";
 import Link from "@/i18n/Link";
 import { getT } from "@/i18n/server";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -18,6 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CareAssessmentPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("site.careAssessment", { variant: "site" });
+  if (gate) return gate;
   const { t } = await getT();
   const c = await getCommunity();
   const { site } = c;

@@ -9,6 +9,7 @@ import { money } from "@/data/shared";
 import { getCommunity } from "@/lib/community-server";
 import { toolsCopy } from "@/data/communities/copy/tools";
 import "@/components/tools/tools.css";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -20,6 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CostComparisonPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("site.costComparison", { variant: "site" });
+  if (gate) return gate;
   const { t } = await getT();
   const c = await getCommunity();
   const { guides, site } = c;

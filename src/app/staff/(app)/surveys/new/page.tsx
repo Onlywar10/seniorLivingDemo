@@ -10,11 +10,15 @@ import { viewer } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import { SURVEY_AREA, audienceFacts, previewPeople, results, surveysOf, templatesOf } from "@/data/staff/surveys";
 import { iso, today } from "@/lib/clock";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "New survey" };
 
 /** New survey: from a template, a past survey, blank, or "Write it for me". */
 export default async function NewSurveyPage({ searchParams }: { searchParams: Promise<{ template?: string; copy?: string; blank?: string }> }) {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.surveys.builder", { back: "/staff/surveys", backLabel: "Back to Surveys" });
+  if (gate) return gate;
   const { as, access } = await sectionAccess("surveys");
   if (!access) return <NotYours section="Surveys" />;
   const sc = await getStaffCommunity();

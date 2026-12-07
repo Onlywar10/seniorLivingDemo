@@ -8,6 +8,9 @@ import { Fragment, useEffect, useState, useTransition, type ReactNode } from "re
 import { AS_COOKIE, accessLabel, accessOf, sectionsFor, type Section, type StaffRole } from "@/data/staff/shared";
 import { staffPeople } from "@/data/staff/people";
 import type { Found } from "@/data/staff/portal";
+import { alphaSectionHidden, hiddenInAlpha } from "@/data/alphaScope";
+import { useDemoMode, useHidden } from "../demo/DemoMode";
+import { ModeSwitch } from "../demo/ModeSwitch";
 import { Icon } from "../Icon";
 import { Search } from "./Search";
 import { CommunitySwitcher, useStaffCommunity } from "./StaffCommunity";
@@ -61,7 +64,11 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
   const path = usePathname();
   const { scope, current, site } = useStaffCommunity();
   const name = current ? current.name : "Wrenhaven Senior Living";
-  const sections = sectionsFor[me.as];
+  // In alpha (the demo control), sections the alpha doesn't ship leave the menu, and search stops finding their pages.
+  const { alpha } = useDemoMode();
+  const noEditor = useHidden("staff.website.editor");
+  const sections = alpha ? sectionsFor[me.as].filter((s) => !alphaSectionHidden(s)) : sectionsFor[me.as];
+  const findable = alpha ? found.filter((f) => !hiddenInAlpha(f.href) && !(noEditor && f.k === "page")) : found;
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState(false);
   const { go, pending } = useSignInAs();
@@ -186,7 +193,8 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
             <span>{name}</span>
           </Link>
           <div className="sx-top-right">
-            {found.length > 0 && <Search items={found} />}
+            <ModeSwitch className="sx-mode" />
+            {findable.length > 0 && <Search items={findable} />}
             {!on("today") && !on("post") && accessOf(me.as, "post") && (
               <Link href="/staff/post" className="sx-btn sx-btn-primary sx-top-post" aria-label="Post something">
                 <Icon name="plus" /> <span>Post</span>

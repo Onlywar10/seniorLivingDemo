@@ -12,6 +12,7 @@ import { sectionAccess } from "@/data/staff/access";
 import { viewer } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import { mayManage, previewPeople, results, sampleLinks, surveyById } from "@/data/staff/surveys";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const sc = await getStaffCommunity();
@@ -20,6 +21,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 /** One survey: how it's going, its reminders, and what to do next. The approval card, when it's waiting. */
 export default async function SurveyPage({ params }: { params: Promise<{ id: string }> }) {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.surveys.builder", { back: "/staff/surveys", backLabel: "Back to Surveys" });
+  if (gate) return gate;
   const { as, access } = await sectionAccess("surveys");
   if (!access) return <NotYours section="Surveys" />;
   const sc = await getStaffCommunity();

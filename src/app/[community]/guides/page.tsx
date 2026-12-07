@@ -7,6 +7,7 @@ import { getCommunity } from "@/lib/community-server";
 import { infoCopy } from "@/data/communities/copy/info";
 import { GuideLibrary } from "@/components/info/GuideLibrary";
 import "@/components/info/info.css";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -18,6 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GuidesPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("site.guides", { variant: "site" });
+  if (gate) return gate;
   const { t } = await getT();
   const { guides, guideSummaries } = await getCommunity();
   const items = guides.map((g, i) => ({ ...g, ...guideSummaries[i] }));

@@ -1,0 +1,24 @@
+/* The Alpha | Beta demo control and the "Coming in beta" page. Deliberately not in the product's look: a dashed
+   outline and a "Demo" tag mark it as part of the demo, not Kinlight. */
+.dm-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; border: 1px dashed currentColor; font-size: 13px; line-height: 1; white-space: nowrap; }
+.dm-switch[aria-busy="true"] { opacity: 0.6; }
+.dm-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 6px 0 8px; opacity: 0.75; }
+.dm-switch button { font: inherit; font-weight: 600; border: 0; background: none; color: inherit; min-height: 30px; padding: 4px 11px; border-radius: 999px; cursor: pointer; }
+.dm-switch button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.dm-light { color: #5b4a8b; border-color: #8c7cc0; background: #f6f3fd; }
+.dm-light button[aria-pressed="true"] { background: #5b4a8b; color: #fff; }
+.dm-light button:hover:not([aria-pressed="true"]) { background: #ebe5fa; }
+.dm-dark { color: #e4ddff; border-color: #a89bd8; }
+.dm-dark button[aria-pressed="true"] { background: #e4ddff; color: #2e2457; }
+.dm-dark button:hover:not([aria-pressed="true"]) { background: rgba(255, 255, 255, 0.14); }
+
+.dm-soon { max-width: 640px; display: grid; gap: 14px; justify-items: start; }
+.dm-soon-site { margin: 0 auto; padding: 72px 24px 96px; }
+.dm-soon-bare { margin: 0 auto; padding: 64px 24px; font-family: var(--font-body, system-ui, sans-serif); }
+.dm-soon h1 { margin: 0; }
+.dm-soon p { margin: 0; }
+.dm-soon .dm-badge { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5b4a8b; background: #f6f3fd; border: 1px dashed #8c7cc0; border-radius: 999px; padding: 4px 10px; }
+@media (max-width: 640px) {
+  .sx-mode .dm-tag { display: none; }
+  .sx-mode button { padding: 4px 8px; }
+}

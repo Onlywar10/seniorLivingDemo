@@ -5,6 +5,8 @@ import { Libre_Baskerville, Montserrat } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import { PhoneStage } from "@/components/phone/PhoneStage";
+import { DemoModeProvider } from "@/components/demo/DemoMode";
+import { getDemoMode } from "@/lib/demoMode";
 import { PrefsProvider } from "@/lib/prefs";
 import { LangProvider } from "@/i18n/client";
 import { dictionaries, getT } from "@/i18n/server";
@@ -31,16 +33,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await connection();
   const { lang } = await getT();
   const s = (await headers()).get(SUGGEST_HEADER);
+  // Demo mode (alpha or beta): a demo control, read here so every page and client component agrees.
+  const mode = await getDemoMode();
   return (
     <html lang={htmlLang[lang]} className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
       <body>
-        <LangProvider lang={lang} dict={dictionaries[lang]} suggest={isLang(s) ? s : null}>
-          <PrefsProvider>{children}</PrefsProvider>
-        </LangProvider>
-        {/* Shift+P or ?phones=… opens the phone walk-throughs over any page (nothing visible otherwise). */}
-        <Suspense fallback={null}>
-          <PhoneStage />
-        </Suspense>
+        <DemoModeProvider mode={mode}>
+          <LangProvider lang={lang} dict={dictionaries[lang]} suggest={isLang(s) ? s : null}>
+            <PrefsProvider>{children}</PrefsProvider>
+          </LangProvider>
+          {/* Shift+P or ?phones=… opens the phone walk-throughs over any page (nothing visible otherwise). */}
+          <Suspense fallback={null}>
+            <PhoneStage />
+          </Suspense>
+        </DemoModeProvider>
       </body>
     </html>
   );

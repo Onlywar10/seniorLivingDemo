@@ -11,6 +11,7 @@ import { PickCommunity } from "@/components/staff/StaffCommunity";
 import { Badge, Card, Kpi, PageHead, fmt, pctChange } from "@/components/staff/ui";
 import { scorecardMonths } from "@/data/staff";
 import { getStaffCommunity } from "@/data/staff/server";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Website and AI search" };
 
@@ -21,6 +22,9 @@ const fixLabel = { fixed: "Fixed", "in progress": "We’re fixing it", monitorin
 
 /** One summary page: how families find the community on Google and when they ask AI tools. Kinlight does the fixing. */
 export default async function SearchPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.reports.extra", { back: "/staff/reports", backLabel: "Back to Reports" });
+  if (gate) return gate;
   const { access } = await sectionAccess("reports");
   if (!access) return <NotYours section="Reports" />;
   if (!mayOpen(access, "search")) return <NotThisReport title="Website and AI search" access={access} />;

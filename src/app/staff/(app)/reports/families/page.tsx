@@ -17,12 +17,16 @@ import { sectionAccess } from "@/data/staff/access";
 import type { ConcernStatus } from "@/data/staff/engage";
 import { familiesReport } from "@/data/staff/reports";
 import { getStaffCommunity } from "@/data/staff/server";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Families" };
 
 const concernTone: Record<ConcernStatus, "good" | "warn" | "bad" | "neutral"> = { Open: "bad", "In progress": "warn", Resolved: "good", "Passed to the care team": "neutral" };
 
 export default async function FamiliesPage() {
+  // Alpha (demo control): this page waits for beta.
+  const gate = await betaOnlyRoute("staff.reports.extra", { back: "/staff/reports", backLabel: "Back to Reports" });
+  if (gate) return gate;
   const { as, access } = await sectionAccess("reports");
   if (!access) return <NotYours section="Reports" />;
   if (!mayOpen(access, "families")) return <NotThisReport title="Families" access={access} />;

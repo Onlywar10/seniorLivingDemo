@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { buildBands } from "@/components/flows/bands";
 import { FlowBoard } from "@/components/flows/FlowBoard";
 import { PhonesKeys } from "@/components/phone/PhonesKeys";
+import { ModeSwitch } from "@/components/demo/ModeSwitch";
 import { communities, isCommunity } from "@/data/communities";
 
 export const metadata: Metadata = {
@@ -20,6 +21,9 @@ export default async function PhonesPage({ searchParams }: { searchParams: Promi
   return (
     <main>
       <PhonesKeys />
+      <div style={{ position: "fixed", top: 12, right: 12, zIndex: 50 }}>
+        <ModeSwitch />
+      </div>
       <FlowBoard bands={buildBands(slug)} community={communities[slug].site.name} />
     </main>
   );
