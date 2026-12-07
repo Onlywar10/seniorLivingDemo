@@ -13,6 +13,8 @@ import { residents, viewer, type ResidentRecord } from "@/data/staff/portal";
 import { getAreaState, getStaffCommunity } from "@/data/staff/server";
 import { placements, residentNotes } from "@/data/staff/areas";
 import { MyResidents, type MyResident } from "@/components/staff/portal/MyResidents";
+import { alphaHides } from "@/data/alphaScope";
+import { isAlpha } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -28,6 +30,9 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   if (r) redirect(residentHref(r));
   const me = viewer(s.slug, as);
   const news = welcomes(s.slug);
+  // Alpha (demo control): new residents are listed like everyone else, with no welcome checklist.
+  const alpha = await isAlpha();
+  const shown = alpha && alphaHides("staff.people.welcome") ? [] : news;
   // New residents first, with their welcome checklist; their family is invited from the move-in contacts.
   const fresh: ResidentRecord[] = news.map((w) => ({ name: w.name, apt: w.apt, lantern: false, channel: "Text", lang: "English", photoConsent: true, shares: true, family: [] }));
   const eng = engagement(s.slug);
@@ -43,12 +48,13 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const all = [...fresh, ...residents(s.slug)];
   // "Who looks after whom" (Settings): your own residents first, with their records filled out; then everyone else.
   // A care partner sees only their own residents.
+  // Alpha: "Who looks after whom" waits for beta, so People is the plain list even if it was switched on.
   const areas = await getAreaState();
-  if (!areas.on)
+  if (!areas.on || (alpha && alphaHides("staff.settings.areas")))
     return (
       <>
         <PageHead title="People" sub="Each resident, how they hear from us, and their family." />
-        <People records={all} total={s.community.residents} eng={eng} welcomes={news} interests={INTERESTS} me={me.name} community={s.brand.name} initial={welcome ?? r} />
+        <People records={all} total={s.community.residents} eng={eng} welcomes={shown} interests={INTERESTS} me={me.name} community={s.brand.name} initial={welcome ?? r} />
       </>
     );
   const placed = placements(s.slug, areas.placed);
@@ -72,7 +78,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         empty={as === "manager" ? "Every resident is in an area." : "Nobody is assigned to you yet. Ask your administrator to place you in Settings."}
       />
       {rest.length > 0 && <h2 className="mr-rest-h" id="pe-record">{caregiver ? "Their records" : "Everyone else"}</h2>}
-      {rest.length > 0 && <People records={rest} total={caregiver ? rest.length : s.community.residents} eng={eng} welcomes={news.filter((w) => rest.some((x) => x.name === w.name))} interests={INTERESTS} me={me.name} community={s.brand.name} initial={welcome ?? (r && rest.some((x) => x.name === r) ? r : undefined)} />}
+      {rest.length > 0 && <People records={rest} total={caregiver ? rest.length : s.community.residents} eng={eng} welcomes={shown.filter((w) => rest.some((x) => x.name === w.name))} interests={INTERESTS} me={me.name} community={s.brand.name} initial={welcome ?? (r && rest.some((x) => x.name === r) ? r : undefined)} />}
     </>
   );
 }

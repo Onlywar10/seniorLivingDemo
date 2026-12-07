@@ -143,3 +143,6 @@
   .ar-controls, .sx-side, .sx-top, .sx-subtabs { display: none !important; }
   .ar-table-w { max-height: none; overflow: visible; }
 }
+/* Settings in alpha: read-only team and approval rules (permissions come from Catapult user groups). */
+.st-ro > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.st-ro > li small { display: block; color: var(--sx-ink-2); font-size: 13px; }

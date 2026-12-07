@@ -23,6 +23,8 @@ import { sectionAccess } from "@/data/staff/access";
 import { adoption, evidence, promises } from "@/data/staff/alpha";
 import { prospectNumbers } from "@/data/staff/reports";
 import { getStaffCommunity } from "@/data/staff/server";
+import { alphaHides, hiddenInAlpha } from "@/data/alphaScope";
+import { isAlpha } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Monthly scorecard" };
 
@@ -32,9 +34,11 @@ const evidenceKeys = new Set(["Enquiries", "Tours", "Deposits", "Move-ins", "Occ
 export default async function ScorecardPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { as, access } = await sectionAccess("reports");
   if (!access) return <NotYours section="Reports" />;
-  const canAuto = !!accessOf(as, "automations");
-  // Activities staff open Reports on Engagement; the scorecard is a tab for them.
-  if (access === "community" && (await searchParams).tab !== "scorecard") redirect("/staff/reports/engagement");
+  // Alpha (demo control): Scorecard and Attendance only, and no links into Automations or survey results.
+  const alpha = await isAlpha();
+  const canAuto = !!accessOf(as, "automations") && !(alpha && alphaHides("staff.automations"));
+  // Activities staff open Reports on Engagement (Attendance in alpha); the scorecard is a tab for them.
+  if (access === "community" && (await searchParams).tab !== "scorecard") redirect(alpha && hiddenInAlpha("/staff/reports/engagement") ? "/staff/reports/attendance" : "/staff/reports/engagement");
   const sc = await getStaffCommunity();
   const tabs = <ReportTabs access={access} />;
   if (!sc) return access === "full" ? <Leadership tabs={tabs} title="Monthly scorecard · All communities" /> : <PickCommunity screen="Reports" />;
@@ -124,7 +128,7 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
               <li key={q.who + q.q}><span>{q.q}<small>{q.who}</small></span><b>{q.before}{q.now > 10 ? "%" : ""} → {q.now}{q.now > 10 ? "%" : ""}</b></li>
             ))}
           </ul>
-          <p className="au-rep-link"><Link className="sx-link" href="/staff/reports/surveys">Survey results <Icon name="right" /></Link> · {sat.family.answered} of {sat.family.sent} families answered</p>
+          <p className="au-rep-link">{alpha && hiddenInAlpha("/staff/reports/surveys") ? null : <><Link className="sx-link" href="/staff/reports/surveys">Survey results <Icon name="right" /></Link> · </>}{sat.family.answered} of {sat.family.sent} families answered</p>
         </Card>
       </div>
 

@@ -6,6 +6,9 @@ import { Icon } from "@/components/Icon";
 import { Help } from "@/components/staff/portal/Help";
 import { NotYours } from "@/components/staff/portal/NotYours";
 import { SurveyList } from "@/components/staff/portal/SurveyList";
+import { SurveyForms } from "@/components/staff/portal/SurveyForms";
+import { hash } from "@/lib/clock";
+import { isAlpha } from "@/lib/demoMode";
 import { PickCommunity } from "@/components/staff/StaffCommunity";
 import { PageHead } from "@/components/staff/ui";
 import { sectionAccess } from "@/data/staff/access";
@@ -29,6 +32,24 @@ export default async function SurveysPage() {
   const me = viewer(s.slug, as);
   const area = SURVEY_AREA[as];
   const approver = s.people[s.roles.approver]?.name ?? "";
+  // Alpha (demo control): surveys run in Google Forms. The community's form links and a results summary; no builder,
+  // no drafts or approvals here.
+  if (await isAlpha()) {
+    const forms = surveyRows(s.slug, as)
+      .filter((r) => r.status !== "draft" && r.status !== "waiting")
+      .map((r) => ({ ...r, link: `https://forms.gle/${hash(`${s.slug}:${r.id}`).toString(36).padStart(7, "x").slice(0, 10)}` }));
+    return (
+      <>
+        <PageHead title="Surveys" sub={`Surveys at ${s.brand.name} run in Google Forms. Share a form’s link anywhere you post; replies come back here.`}>
+          <Help label="How surveys work" align="end">
+            <p>Make or change a form in Google Forms. Each form’s link can go in a post, a text, an email or the newsletter, and a printed copy can carry its QR code.</p>
+            <p>Replies are counted here, form by form.</p>
+          </Help>
+        </PageHead>
+        <SurveyForms rows={forms} community={s.brand.name} />
+      </>
+    );
+  }
   return (
     <>
       <PageHead title="Surveys" sub={area === "all" ? `Ask residents, families and staff at ${s.brand.name}. Results are in Reports.` : area ? `Surveys for ${area === "dining" ? "dining" : area === "lantern" ? "Lantern" : "your area"} at ${s.brand.name}. Results are in Reports.` : `Your own surveys at ${s.brand.name}: make one, send it, and see the answers under Results.`}>

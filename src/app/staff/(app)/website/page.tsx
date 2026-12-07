@@ -5,6 +5,7 @@ import "@/app/staff/editor.css";
 import { Icon } from "@/components/Icon";
 import { Help } from "@/components/staff/portal/Help";
 import { NotYours } from "@/components/staff/portal/NotYours";
+import { OpenCatapult } from "@/components/staff/portal/WebsiteCatapult";
 import { WebsiteApartments } from "@/components/staff/portal/WebsiteApartments";
 import { WebsiteGalleries } from "@/components/staff/portal/WebsiteGalleries";
 import { WebsiteLanguages } from "@/components/staff/portal/WebsiteLanguages";
@@ -20,6 +21,7 @@ import { mediaLibrary } from "@/data/staff/pageBlocks";
 import { getStaffCommunity } from "@/data/staff/server";
 import { galleries, liveSources, pendingPrice, plansForWebsite, requiredPages, roleHolder, siteLanguages, sitePages, siteResources } from "@/data/staff/website";
 import { fromIso } from "@/lib/clock";
+import { isAlpha } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Website" };
 
@@ -32,6 +34,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const { s } = sc;
   const slug = s.slug;
   const site = siteHref(slug, "/").replace(/\/$/, "");
+  // Alpha (demo control): pages, apartments, galleries and languages are edited in Catapult. Here: where to go, and
+  // the live blocks Kinlight keeps filled on the site.
+  if (await isAlpha()) return <AlphaWebsite slug={slug} name={s.brand.short} diningOnly={access === "dining-page"} />;
   const approver = roleHolder(s, "manager").name;
   const full = access === "full";
   const mine = (r: StaffRole) => full || r === as;
@@ -249,6 +254,37 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </Help>
         </div>
       )}
+    </>
+  );
+}
+
+/** Alpha: one card. Pages are edited in Catapult (single sign-on); Kinlight fills the live blocks. */
+function AlphaWebsite({ slug, name, diningOnly }: { slug: Parameters<typeof siteHref>[0]; name: string; diningOnly: boolean }) {
+  const blocks = [
+    { k: "menu", title: "This week’s menu", from: "From Menus, every morning, for every restaurant.", path: "/dining" },
+    { k: "calendar", title: "The calendar", from: "The next few days of events, from the Calendar.", path: "/calendar" },
+    { k: "news", title: "Recent news", from: "The latest photo posts and announcements, from Post.", path: "/news" },
+  ].filter((b) => !diningOnly || b.k === "menu");
+  return (
+    <>
+      <PageHead title="Website" sub="Pages are edited in Catapult. Kinlight keeps the live parts filled.">
+        <a className="sx-btn" href={siteHref(slug, "/")} target="_blank" rel="noopener"><Icon name="globe" /> Open the website</a>
+      </PageHead>
+      <Card title="Pages are edited in Catapult">
+        <p>Pages, apartments and prices, photo galleries and languages are all edited in Catapult. You’re already signed in: the same account opens both.</p>
+        <p><OpenCatapult site={name} /></p>
+        <h3 className="sx-lbl">Live blocks on this community’s site</h3>
+        <ul className="sx-list ws-live">
+          {blocks.map((b) => (
+            <li key={b.k}>
+              <b>{b.title}</b>
+              <small>{b.from}</small>
+              <Badge tone="good">Automatic</Badge>
+              <a className="sx-btn sx-btn-sm sx-btn-quiet" href={siteHref(slug, b.path)} target="_blank" rel="noopener"><Icon name="eye" /> View</a>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </>
   );
 }

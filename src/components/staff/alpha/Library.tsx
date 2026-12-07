@@ -42,7 +42,8 @@ export function QrGrid({ seed, size = 21, label }: { seed: string; size?: number
   );
 }
 
-export function PrintList({ items, printer, community }: { items: PrintRow[]; printer: string; community?: string }) {
+/** `samples`: the check-in card and suggestion slip previews (off in alpha, where neither is printed). */
+export function PrintList({ items, printer, community, samples = true }: { items: PrintRow[]; printer: string; community?: string; samples?: boolean }) {
   const [done, setDone] = useState<Record<string, "print" | "pdf">>({});
   const card = items.find((p) => p.card)?.card;
   return (
@@ -70,7 +71,7 @@ export function PrintList({ items, printer, community }: { items: PrintRow[]; pr
           </li>
         ))}
       </ul>
-      <div className="pr-samples">
+      {samples && <div className="pr-samples">
         {card && (
           <figure>
             <div className="pr-sheet pr-sign">
@@ -96,7 +97,7 @@ export function PrintList({ items, printer, community }: { items: PrintRow[]; pr
           </div>
           <figcaption className="sx-hint">Suggestion slip, four to a page</figcaption>
         </figure>
-      </div>
+      </div>}
     </>
   );
 }

@@ -25,6 +25,7 @@ import { Help } from "./Help";
 import { memberId } from "../residentHref";
 import { FamilyLink } from "../ResidentLink";
 import { Invite, WelcomeChecklist } from "./People";
+import { useHidden } from "../../demo/DemoMode";
 import { Seats } from "./seats";
 
 export type ResidentTab = "week" | "about" | "family" | "kinlight" | "notes" | "report";
@@ -67,6 +68,11 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [visit, setVisit] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  // Alpha (demo control): no move-in welcome checklist, no personal invites, no family seat requests or RSVPs.
+  const noWelcome = useHidden("staff.people.welcome");
+  const noInvites = useHidden("staff.calendar.invites");
+  const noRequests = useHidden("staff.calendar.requests");
+  const noWaiting = noInvites && noRequests;
   const [welcome, setWelcome] = useState(!!openWelcome && !!p.welcome);
   const [kinFor, setKinFor] = useState<string | undefined>(undefined);
   const [removing, setRemoving] = useState(false);
@@ -108,7 +114,7 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
         </div>
         {removal && !gone && <button type="button" className="sx-btn sx-btn-terra sx-btn-lg rs-remove" onClick={() => setRemoving(true)}><Icon name="x" /> Remove resident</button>}
         {!gone || gone.why === "moved-area" ? <div className="rs-quick" role="group" aria-label={`Quick actions for ${fn}`}>
-          {!rec.lantern && <button type="button" className="sx-btn sx-btn-primary" onClick={() => setInviting(true)}><Icon name="calendar" /> Invite to an activity</button>}
+          {!rec.lantern && !noInvites && <button type="button" className="sx-btn sx-btn-primary" onClick={() => setInviting(true)}><Icon name="calendar" /> Invite to an activity</button>}
           <button type="button" className="sx-btn" onClick={() => message(rec.family.find((m) => m.status === "Joined")?.name ?? rec.family[0]?.name ?? (canText ? rec.name : null))} disabled={!rec.family.length && !canText}><Icon name="sms" /> Message</button>
           <button type="button" className="sx-btn" onClick={() => setVisit(true)}><Icon name="heart" /> Log a 1:1 visit</button>
           <button type="button" className="sx-btn" onClick={() => { setTab("notes"); setNoteOpen(true); }}><Icon name="edit" /> Add a note</button>
@@ -128,13 +134,13 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
         </div>
       )}
 
-      {p.welcome && (
+      {p.welcome && !noWelcome && (
         <button type="button" className="rs-welcome" onClick={() => setWelcome(true)}>
           <Icon name="spark" /> <span><b>Finish {fn}’s welcome</b> <small>{p.welcome.steps.filter((s) => !s.done).length} of {p.welcome.steps.length} steps left</small></span> <Icon name="right" />
         </button>
       )}
 
-      <Waiting
+      {!noWaiting && <Waiting
         fn={fn} rec={rec} pending={p.pending} upcoming={upcoming}
         suggestions={p.suggestions.filter((s) => !skipped.has(s.id + s.date) && !upcoming.some((u) => u.event?.id === s.id && u.event?.date === s.date))}
         onInvite={(s) => setInviting(s)}
@@ -148,7 +154,7 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
           setUpcoming((u) => [...u, { id: `ask-${s.id}`, date: s.date, when: s.when, kind: "invite" as const, title: `Said yes to ${s.title}`, detail: "Asked in person", event: { id: s.id, date: s.date } }].sort((a, b) => a.date.localeCompare(b.date)));
           say(`${fn} said yes in person. Booked on ${s.title}.`);
         }}
-      />
+      />}
 
       <nav className="rs-tabs" aria-label={`${fn}’s page`}>
         {tabs.map(([k, l, n]) => (
@@ -188,7 +194,7 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
           setVisit(false); setTab("week"); say(`1:1 visit with ${fn} logged. Counted in Reports, never sent to family.`);
         }} />
       )}
-      {welcome && p.welcome && (
+      {welcome && p.welcome && !noWelcome && (
         <Drawer title={`Welcome ${fn}`} sub={`Moved in ${p.welcome.movedIn}`} onClose={() => setWelcome(false)}>
           <WelcomeChecklist w={p.welcome} r={rec} interests={interests} community={community} celebrate={eng.celebrate} onCelebrate={(yes) => setEng((e) => ({ ...e, celebrate: yes }))} onDone={(m) => say(m)} />
         </Drawer>
