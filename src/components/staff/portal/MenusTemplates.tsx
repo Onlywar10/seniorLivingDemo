@@ -30,11 +30,12 @@ export interface MenuStore {
 
 export function RestaurantView({ v, meals, todayIso, canEdit, me, chefFirst, held, holidays, store }: { v: BoardVenue; meals: MealPeriod[]; todayIso: string; canEdit: boolean; me: string; chefFirst: string; held: Record<string, string>; holidays: Record<string, string>; store: MenuStore }) {
   const [part, setPart] = useState<"rotation" | "standing" | "lantern" | "daily">(v.template === "cycle" ? "rotation" : v.template === "daily" ? "daily" : "standing");
-  // Alpha (demo control): no cycle menus as such (staff.menus.cycle); the rotation is simply the weekly menu.
-  const noCycle = useHidden("staff.menus.cycle");
+  // Alpha (demo control): no menu import (staff.menus.import). The Kinlight team brings each cycle in, so no upload
+  // here and no "Read from" file under the calendar.
+  const noImport = useHidden("staff.menus.import");
   const parts: { key: typeof part; label: string }[] =
     v.template === "cycle"
-      ? [{ key: "rotation", label: noCycle ? "Weekly menu" : "The rotation" }, { key: "standing", label: "Always available" }, ...(v.lantern ? [{ key: "lantern" as const, label: "Lantern version" }] : [])]
+      ? [{ key: "rotation", label: "The rotation" }, { key: "standing", label: "Always available" }, ...(v.lantern ? [{ key: "lantern" as const, label: "Lantern version" }] : [])]
       : v.template === "standing"
         ? [{ key: "standing", label: "Always available" }, ...(v.slots?.length ? [{ key: "daily" as const, label: "Chef’s specials" }] : [])]
         : [{ key: "daily", label: "Today’s board" }, { key: "standing", label: "Always available" }];
@@ -44,9 +45,9 @@ export function RestaurantView({ v, meals, todayIso, canEdit, me, chefFirst, hel
       <div className="sx-chips" role="group" aria-label={`${v.venue.name}: what to show`}>
         {parts.map((p) => <button key={p.key} type="button" aria-pressed={part === p.key} onClick={() => setPart(p.key)}>{p.label}</button>)}
       </div>
-      {v.cycle && <div hidden={part !== "rotation"}><Rotation noCycle={noCycle} v={v} meals={meals} todayIso={todayIso} canEdit={canEdit} chefFirst={chefFirst} holidays={holidays} store={store} /></div>}
+      {v.cycle && <div hidden={part !== "rotation"}><Rotation noImport={noImport} v={v} meals={meals} todayIso={todayIso} canEdit={canEdit} chefFirst={chefFirst} holidays={holidays} store={store} /></div>}
       <div hidden={part !== "standing"}><Standing v={v} periods={meals} canEdit={canEdit} held={held} value={store.standing} onValue={store.setStanding} /></div>
-      {v.cycle && part === "lantern" && <Lantern weekly={noCycle} v={v} todayIso={todayIso} days={store.cycle.days} meals={meals} />}
+      {v.cycle && part === "lantern" && <Lantern v={v} todayIso={todayIso} days={store.cycle.days} meals={meals} />}
       {v.slots?.length ? <div hidden={part !== "daily"}><Daily v={v} todayIso={todayIso} canEdit={canEdit} me={me} value={store.daily} onValue={store.setDaily} /></div> : null}
     </div>
   );
@@ -54,7 +55,7 @@ export function RestaurantView({ v, meals, todayIso, canEdit, me, chefFirst, hel
 
 /* ------------------------------------------------------------ cycle: the weeks as calendar cards */
 
-function Rotation({ noCycle, v, meals, todayIso, canEdit, chefFirst, holidays, store }: { noCycle: boolean; v: BoardVenue; meals: MealPeriod[]; todayIso: string; canEdit: boolean; chefFirst: string; holidays: Record<string, string>; store: MenuStore }) {
+function Rotation({ noImport, v, meals, todayIso, canEdit, chefFirst, holidays, store }: { noImport: boolean; v: BoardVenue; meals: MealPeriod[]; todayIso: string; canEdit: boolean; chefFirst: string; holidays: Record<string, string>; store: MenuStore }) {
   const cy = v.cycle!;
   const [next, setNext] = useState<"due" | "reading" | "in">("due");
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -65,15 +66,15 @@ function Rotation({ noCycle, v, meals, todayIso, canEdit, chefFirst, holidays, s
   };
   return (
     <>
-      {!noCycle && <div className="mn-season">
+      <div className="mn-season">
         <p><b>{cy.season} cycle</b> · {cy.startsLabel} to {cy.endsLabel} · {cy.weeks > 1 ? `${cy.weeks} weeks long, then it starts again · this week is cycle week ${cy.now + 1}` : "the same menu every week"}</p>
         {next === "in" ? (
           <p className="mn-ok"><Icon name="check" /> {cy.nextSeason} cycle is in. It starts after {cy.endsLabel}.</p>
         ) : (
           <div className={`sx-callout ${cy.daysToDue <= 28 ? "" : "info"}`}>
             <Icon name="calendar" />
-            <p><b>{cy.nextSeason} cycle due by {cy.dueLabel}.</b> Kinlight reminds {chefFirst} on {cy.reminders.join(" and ")}. If it doesn’t come, this cycle keeps running.</p>
-            {canEdit && (
+            <p><b>{cy.nextSeason} cycle due by {cy.dueLabel}.</b> Kinlight reminds {chefFirst} on {cy.reminders.join(" and ")}{noImport ? ", to send it to the Kinlight team" : ""}. If it doesn’t come, this cycle keeps running.</p>
+            {canEdit && !noImport && (
               <label className="sx-btn sx-btn-sm">
                 <Icon name="upload" /> {next === "reading" ? "Reading…" : "Upload it now"}
                 <input type="file" accept=".pdf,.doc,.docx,image/*" className="vh" onChange={onFile} />
@@ -81,16 +82,15 @@ function Rotation({ noCycle, v, meals, todayIso, canEdit, chefFirst, holidays, s
             )}
           </div>
         )}
-      </div>}
+      </div>
       <CycleCalendar
-        weekly={noCycle}
         cycle={cy}
         periods={meals}
         now={cy.now}
         todayIso={todayIso}
         canEdit={canEdit}
         holidays={holidays}
-        source={store.source ?? `${v.venue.name.replace(/^The /, "")} ${cy.season} cycle, weeks 1–${cy.weeks}.pdf`}
+        source={noImport ? undefined : store.source ?? `${v.venue.name.replace(/^The /, "")} ${cy.season} cycle, weeks 1–${cy.weeks}.pdf`}
         value={store.cycle}
         onValue={store.setCycle}
         standingName={`${v.venue.name}’s always-available menu`}
@@ -100,7 +100,7 @@ function Rotation({ noCycle, v, meals, todayIso, canEdit, chefFirst, holidays, s
           return ss.length ? ss.map((x, j) => (j === i ? { ...x, items: [...x.items, item] } : x)) : [{ title: period || "Every day", items: [item] }];
         })}
       />
-      <p className="sx-note">{noCycle ? "Fill in each day’s meals for the week" : "Each day’s meals rotate with the cycle"}; dishes served every day are under Always available, shown once. Out of something today? Use Live today.</p>
+      <p className="sx-note">Each day’s meals rotate with the cycle; dishes served every day are under Always available, shown once. Out of something today? Use Live today.</p>
     </>
   );
 }
@@ -375,7 +375,7 @@ function Daily({ v, todayIso, canEdit, me, value, onValue }: { v: BoardVenue; to
 
 /* ------------------------------------------------------------ Lantern: the same cycle, simpler and picture-friendly */
 
-function Lantern({ weekly, v, todayIso, days, meals }: { weekly: boolean; v: BoardVenue; todayIso: string; days: CycleValue["days"]; meals: MealPeriod[] }) {
+function Lantern({ v, todayIso, days, meals }: { v: BoardVenue; todayIso: string; days: CycleValue["days"]; meals: MealPeriod[] }) {
   const cy = v.cycle!;
   const td = fromIso(todayIso).getUTCDay();
   const [day, setDay] = useState(td);
@@ -388,9 +388,9 @@ function Lantern({ weekly, v, todayIso, days, meals }: { weekly: boolean; v: Boa
   const fish = (n: string) => /fish|sole|cod|halibut|mahi|salmon|scallop|shrimp|crab/i.test(n);
   return (
     <div className="mn-lan">
-      <div className="mn-std-h"><span>{v.venue.name} menu for Lantern: {weekly ? "this week" : `cycle week ${cy.now + 1}`}, two choices a meal</span>
+      <div className="mn-std-h"><span>{v.venue.name} menu for Lantern: cycle week {cy.now + 1}, two choices a meal</span>
         <Help label="About the Lantern menu">
-          <p>The Lantern (memory care) menu is the same {weekly ? "weekly menu" : "cycle"}, not a separate restaurant: simpler words, large print, two plated choices a meal shown with pictures so residents can point, and finger foods marked.</p>
+          <p>The Lantern (memory care) menu is the same cycle, not a separate restaurant: simpler words, large print, two plated choices a meal shown with pictures so residents can point, and finger foods marked.</p>
           <p>Soft, chopped and puréed versions are noted as available. No resident’s own diet appears here; that stays with the care team.</p>
         </Help>
       </div>

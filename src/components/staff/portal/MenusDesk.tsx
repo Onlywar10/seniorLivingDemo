@@ -49,12 +49,10 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
 }) {
   // The chosen restaurant is kept in the address (?room=millpond), so a link or a reload opens the same one.
   const [vi, setVi] = useState(() => Math.max(0, week.venues.findIndex((v) => v.venue.key === room)));
-  // Alpha (demo control), from src/data/alphaScope.ts: weekly menus, meal periods, specials and print stay; no menu
-  // import (the Kinlight team does it at onboarding), restaurant setup, or cycle and template wording.
+  // Alpha (demo control), from src/data/alphaScope.ts: cycle menus, templates, meal periods, specials and print stay;
+  // no menu import (the Kinlight team does it at onboarding) and no restaurant setup.
   const noImport = useHidden("staff.menus.import");
   const noSetup = useHidden("staff.menus.setup");
-  const noCycle = useHidden("staff.menus.cycle");
-  const noTemplates = useHidden("staff.menus.templates");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState<SampleKey | "open" | null>(() => (noImport ? null : start === "import" ? "open" : start && ["juniper", "millpond", "perch", "thanksgiving"].includes(start) ? (start as SampleKey) : null));
   const handles = useRef<Record<string, RoomHandle>>({});
@@ -90,10 +88,10 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
         <header className="sx-card-head">
           <div>
             <h2 id="mn-pick-h">Your restaurants
-              {!noCycle && <Help label="About restaurants and how they plan">
+              <Help label="About restaurants and how they plan">
                 <p>Each restaurant follows how its kitchen already plans: a <b>cycle menu</b> that rolls forward each week, an <b>always-available</b> menu with a daily special, or <b>daily specials</b> filled each morning.</p>
                 <p>Kinlight never makes up a dish, a price or a tag. Everything comes from what the kitchen gives it.</p>
-              </Help>}
+              </Help>
             </h2>
             <p>{week.publishedAhead} · a week ahead, as Title 22 asks</p>
           </div>
@@ -121,7 +119,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
                       document.getElementById(`mn-tab-${week.venues[m].venue.key}`)?.focus();
                     }}>
                     <span className="mn-line-n"><Icon name={x.bar ? "coffee" : "fork"} /> <b>{x.venue.name}</b></span>
-                    <span className="mn-line-p">{noTemplates ? x.line.replace(/^.*?· /, "") : <>{templateName(x.template)}{x.template === "standing" && x.slots?.length ? " + daily special" : ""} · {x.line.replace(/^.*?· /, "")}</>}</span>
+                    <span className="mn-line-p">{templateName(x.template)}{x.template === "standing" && x.slots?.length ? " + daily special" : ""} · {x.line.replace(/^.*?· /, "")}</span>
                   </button>
                   <span className="mn-line-s"><small>Today</small><span className="mn-livebadge"><span className="mn-dot" aria-hidden="true" /> Live</span></span>
                   <span className="mn-line-s"><small>Next week</small><Badge tone={next.tone}>{next.label}</Badge></span>
@@ -168,7 +166,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
           startOut={start === "out" && i === vi}
           startAt={i === vi && start === "requests" ? "requests" : undefined}
           onImport={(k) => setImporting(k)}
-          alpha={{ noImport, noSetup, noCycle, noTemplates }}
+          alpha={{ noImport, noSetup }}
         />
       ))}
 
@@ -177,7 +175,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
         <header className="sx-card-head">
           <div>
             <h2 id="mn-beta">Coming next <Help label="About what’s coming" align="end">
-              {noCycle ? <p>Menus straight from the dining system the kitchen already plans in (MealSuite, eMenuCHOICE and similar), so each week doesn’t need filling in.</p> : <p>Menus straight from the dining system the kitchen already plans in (MealSuite, eMenuCHOICE and similar), so cycles and specials don’t need bringing in. Learning a cycle from one week’s uploads at a time. Until then, a whole cycle brought in once carries every week.</p>}
+              <p>Menus straight from the dining system the kitchen already plans in (MealSuite, eMenuCHOICE and similar), so cycles and specials don’t need bringing in. Learning a cycle from one week’s uploads at a time. Until then, a whole cycle brought in once carries every week.</p>
               <p>Today’s menus on the lobby TVs and in-room TV, to-go and tray orders by text, and private dining room bookings.</p>
             </Help></h2>
           </div>
@@ -186,7 +184,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
         <div className="sx-card-body">
           <ul className="mn-beta-l">
             <li>Menus from your dining system</li>
-            {!noCycle && <li>Learning a cycle from weekly uploads</li>}
+            <li>Learning a cycle from weekly uploads</li>
             <li>Menu boards and in-room TV</li>
             <li>To-go and tray orders, private dining</li>
           </ul>
@@ -204,7 +202,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
   hidden: boolean; week: MenuBoard; v: BoardVenue; dining: Dining; canEdit: boolean; isApprover: boolean; me: string; diningHref: string; homeHref: string; onLeft: SetLeft;
   register: Register; startOut?: boolean; startAt?: Signal; onImport: (k: SampleKey | "open") => void;
   /** What alpha leaves out (see MenusDesk). */
-  alpha: { noImport: boolean; noSetup: boolean; noCycle: boolean; noTemplates: boolean };
+  alpha: { noImport: boolean; noSetup: boolean };
 }) {
   // Dining requests by text, and the guests booked from the website, wait for beta.
   const noRequests = useHidden("staff.menus.diningRequests");
@@ -339,11 +337,11 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
         <div className="sx-card-body">
           <div className="mn-room-id">
             <h2><Icon name={v.bar ? "coffee" : "fork"} /> {v.venue.name}</h2>
-            {!alpha.noTemplates && <Badge tone={v.template === "cycle" ? "info" : v.template === "daily" ? "accent" : "neutral"}>{templateName(v.template)}{v.template === "standing" && v.slots?.length ? " + daily special" : ""}</Badge>}
+            <Badge tone={v.template === "cycle" ? "info" : v.template === "daily" ? "accent" : "neutral"}>{templateName(v.template)}{v.template === "standing" && v.slots?.length ? " + daily special" : ""}</Badge>
           </div>
           <p className="mn-room-l">{v.line}</p>
           <p className="mn-room-c"><Icon name="check" /> {v.carry}</p>
-          {v.cycle && !alpha.noCycle && (
+          {v.cycle && (
             <p className="mn-room-c"><Icon name="calendar" /> {v.cycle.season} cycle ends {v.cycle.endsLabel}. <b>{v.cycle.nextSeason} cycle due by {v.cycle.dueLabel}</b>: Kinlight reminds {week.chefFirst} on {v.cycle.reminders.join(" and ")}.</p>
           )}
           <MealTimes name={v.venue.name} periods={meals} canEdit={canEdit} onChange={setMeals} />
@@ -399,7 +397,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
           <div>
             <h2 id={`mn-coming-${k}`}>Coming up · {cw.range}
               <Help label="How the week is filled">
-                {alpha.noCycle ? <p>{week.chefFirst} fills in {v.venue.name}’s week in the menu above. A holiday menu replaces its day.</p> : <p>Already filled from {v.venue.name}’s menu. You only see what differs: a holiday, a swap, something out of stock, a tag that doesn’t match a dish, or anything Kinlight wasn’t sure of.</p>}
+                <p>Already filled from {v.venue.name}’s menu. You only see what differs: a holiday, a swap, something out of stock, a tag that doesn’t match a dish, or anything Kinlight wasn’t sure of.</p>
                 <p>Menus are published a week ahead, as California’s Title 22 asks.</p>
               </Help>
             </h2>

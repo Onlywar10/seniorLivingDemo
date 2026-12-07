@@ -5,13 +5,14 @@
 //
 // - hide: gone in alpha. A route marked hide shows "Coming in beta" instead, and links to it are removed.
 // - simplify: still there in alpha, in a smaller form; the entries under it say what goes.
+// - keep: the same in both modes. Listed only for the record, where a reviewer might expect a cut (alphaHides is false).
 //
 // Source: Kinlight Alpha (MVP): Features and Demo Trim (rev 61). Not to be confused with the older screens that carry
 // "alpha" in their names (src/data/staff/alpha.ts, src/components/staff/alpha/*): those are ordinary beta screens.
 import { withinCommunity } from "@/lib/sites";
 import type { Access, Section } from "./staff/shared";
 
-export type Cut = "hide" | "simplify";
+export type Cut = "hide" | "simplify" | "keep";
 export interface ScopeEntry {
   cut: Cut;
   /** What alpha does instead, in plain words. */
@@ -49,10 +50,11 @@ const scope = {
 
   "staff.post.import": { cut: "hide", what: "Post’s Import (a calendar, note or menu): the Kinlight team brings these in by hand in the pilot." },
 
-  "staff.menus": { cut: "simplify", what: "Weekly menus, meal periods, specials and the printable menu." },
-  "staff.menus.desk": { cut: "hide", what: "The dining desk." },
-  "staff.menus.cycle": { cut: "hide", what: "Cycle menus." },
-  "staff.menus.templates": { cut: "hide", what: "Menu templates." },
+  "staff.menus": { cut: "simplify", what: "Cycle menus, meal periods, specials and the printable menu. No booking, menu text, import, setup or dining requests." },
+  // Back in alpha: the feature list marks "Cycle menus, menu templates and the dining desk" Keep (row 9).
+  "staff.menus.desk": { cut: "keep", what: "The dining desk: each restaurant, live today, the menu, coming up, holiday and theme menus." },
+  "staff.menus.cycle": { cut: "keep", what: "Cycle menus: the menu repeats on its cycle, and the weekly checks it raises (tags, holidays, a cycle dish a holiday displaces, holiday hours)." },
+  "staff.menus.templates": { cut: "keep", what: "Menu templates: cycle menu, always available, daily specials." },
   "staff.menus.setup": { cut: "hide", what: "Menu setup." },
   "staff.menus.diningRequests": { cut: "hide", what: "Dining requests." },
   "staff.menus.import": { cut: "hide", what: "Menu import (the Kinlight team does it at onboarding)." },
@@ -117,6 +119,7 @@ const scope = {
 
   /* ------------------------------------------------------------ resident, survey and phone pages */
   "week.seats": { cut: "hide", what: "Seat limits and waitlists on the resident’s Your week page." },
+  "week.pickedForYou": { cut: "hide", what: "“Picked for you” on Your week: activities matched to the resident’s interests (alpha’s Your week puts today first, and links to Sign up)." },
   "surveyPage": { cut: "hide", what: "Survey pages (/s/…): surveys run in Google Forms.", routes: [/^\/s\/.+/] },
   "phones.rsvpStories": { cut: "hide", what: "Family RSVP stories (Open House & Lunch, Family Barbecue)." },
   "phones.checkinCards": { cut: "hide", what: "Check-in cards scanned at the door (attendance is a tap list or a photo of the sign-in sheet)." },

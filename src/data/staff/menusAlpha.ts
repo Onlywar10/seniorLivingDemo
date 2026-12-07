@@ -1,36 +1,21 @@
-// Menus in alpha (the demo control; see src/data/alphaScope.ts). The board is the same data as beta, read the alpha
-// way: each restaurant has a plain weekly menu the kitchen fills in (no cycle menus, so no cycle wording and none of
-// the checks Kinlight raises from reading an uploaded menu), and holiday and theme menus are specials with no seats,
-// seatings, waitlists or guests to book. Server Components only.
-import { dayName, fromIso } from "@/lib/clock";
+// Menus in alpha (the demo control; see src/data/alphaScope.ts). The board is the same data as beta: cycle menus,
+// templates and the weekly checks the cycle raises (tags, holidays, a cycle dish a holiday displaces, holiday hours)
+// all stay. What alpha leaves out: booking a meal (seats, seatings, waitlists, guests per apartment on holiday and
+// theme menus), and anything Kinlight reads in, since menus come in through the Kinlight team at onboarding (no
+// "nothing to upload", no question about a line of the chef's text). Server Components only.
 import type { MenuBoard } from "./menus";
 
-const WEEKLY = "Weekly menu, filled in by the kitchen";
-
 export function alphaMenuBoard(w: MenuBoard): MenuBoard {
-  const weekly = new Set(w.venues.filter((v) => v.template === "cycle").map((v) => v.venue.key));
-  const holidays = w.holidays.map((h) => ({ ...h, booking: undefined }));
-  return {
-    ...w,
-    venues: w.venues.map((v) => ({
-      ...v,
-      // Tags as the kitchen typed them: nothing held back for a check that alpha doesn't raise.
-      holds: [],
-      ...(weekly.has(v.venue.key) ? { line: "Weekly menu · filled in by the kitchen", carry: "The kitchen fills in each week: meal periods, courses and specials" } : {}),
-    })),
-    holidays,
-    // Coming up: only the holidays that replace a day. Later weeks show only when a holiday falls in them.
-    coming: w.coming
-      .map((c) => ({
-        ...c,
-        checks: c.checks.filter((x) => x.kind === "holiday"),
-        plan: c.plan.map((p) => {
-          if (!weekly.has(p.venue)) return p;
-          const hol = holidays.find((h) => h.venue === p.venue && c.dates.includes(h.date));
-          return { ...p, line: hol ? `${WEEKLY}; ${hol.name} on ${dayName(fromIso(hol.date))}` : WEEKLY };
-        }),
-      }))
-      .filter((c, i) => i === 0 || c.checks.length > 0),
-    nextStatus: Object.fromEntries(Object.entries(w.nextStatus).map(([k, st]) => [k, st.tone === "info" ? st : { label: "Ready", tone: "good" as const, checks: 0 }])),
-  };
+  const coming = w.coming.map((c) => ({
+    ...c,
+    checks: c.checks.filter((x) => x.kind !== "unsure"),
+    plan: c.plan.map((p) => ({ ...p, line: p.line.replace(/: nothing to upload$/, "") })),
+  }));
+  // "Next week" on each restaurant's line counts the checks that are left.
+  const nextStatus = Object.fromEntries(Object.entries(w.nextStatus).map(([k, st]) => {
+    if (st.tone === "info") return [k, st];
+    const n = coming[0]?.checks.filter((x) => x.venue === k && x.kind !== "holiday").length ?? 0;
+    return [k, n ? { label: `${n} to check`, tone: "warn" as const, checks: n } : { label: "Ready", tone: "good" as const, checks: 0 }];
+  }));
+  return { ...w, holidays: w.holidays.map((h) => ({ ...h, booking: undefined })), coming, nextStatus };
 }
