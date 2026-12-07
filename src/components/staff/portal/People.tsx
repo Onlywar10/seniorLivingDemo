@@ -12,6 +12,7 @@ import { Icon } from "../../Icon";
 import { Badge, Initials } from "../ui";
 import { Help } from "./Help";
 import { useRemoved } from "../removedStore";
+import { useHidden } from "../../demo/DemoMode";
 
 type Filter = "all" | "new" | "notseen" | "lantern" | "lang" | "nophoto" | "notjoined";
 const first = (n = "") => n.split(" ")[0];
@@ -26,6 +27,11 @@ export function People({ records, total, eng, welcomes, interests, initial }: {
   const [interest, setInterest] = useState<string>("");
   // Residents removed in this browser (passed away, moved out) leave the list; a move to another care area doesn't.
   const removed = useRemoved();
+  // Alpha (demo control): no interests and no attendance insights on the list.
+  const noInterests = useHidden("staff.people.interests");
+  const noInsights = useHidden("staff.people.insights");
+  // No welcome checklist in alpha, so no "New this week" list (new residents just appear in the list).
+  const noWelcome = useHidden("staff.people.welcome");
   const engOf = (n: string): Engagement | undefined => eng[n];
   const welcomeOf = (n: string) => welcomes.find((w) => w.name === n);
   const rows = useMemo(() => {
@@ -52,18 +58,20 @@ export function People({ records, total, eng, welcomes, interests, initial }: {
           <input className="sx-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a resident, family member or apartment" />
         </label>
         <div className="sx-chips" role="group" aria-label="Show">
-          {([["all", "Everyone"], ["new", "New this week"], ["notseen", "Haven’t been out in 2 weeks"], ["lantern", "Lantern"], ["lang", "Other languages"], ["nophoto", "No photo consent"], ["notjoined", "Not yet joined"]] as const).map(([k, l]) => (
+          {([["all", "Everyone"], ["new", "New this week"], ["notseen", "Haven’t been out in 2 weeks"], ["lantern", "Lantern"], ["lang", "Other languages"], ["nophoto", "No photo consent"], ["notjoined", "Not yet joined"]] as const).filter(([k]) => !(k === "notseen" && noInsights) && !(k === "new" && noWelcome)).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>
           ))}
         </div>
         <div className="pe-bar-foot">
-          <label className="sx-form pt-int-filter">
-            <span>Interest</span>
-            <select value={interest} onChange={(e) => setInterest(e.target.value)}>
-              <option value="">Any</option>
-              {interests.map((i) => <option key={i}>{i}</option>)}
-            </select>
-          </label>
+          {!noInterests && (
+            <label className="sx-form pt-int-filter">
+              <span>Interest</span>
+              <select value={interest} onChange={(e) => setInterest(e.target.value)}>
+                <option value="">Any</option>
+                {interests.map((i) => <option key={i}>{i}</option>)}
+              </select>
+            </label>
+          )}
           <p className="sx-hint" aria-live="polite">{rows.length} of {list.length} · A–Z by last name · {total} residents in all</p>
         </div>
       </div>
@@ -81,7 +89,7 @@ export function People({ records, total, eng, welcomes, interests, initial }: {
             w && <Badge key="new" tone="accent">New</Badge>,
             !r.photoConsent && <Badge key="photo" tone="bad">No photo consent</Badge>,
             waiting > 0 && <Badge key="check" tone="warn">{waiting} to check</Badge>,
-            e && e.lastDays >= 14 && <Badge key="out" tone="warn">Not out in {e.lastDays} days</Badge>,
+            !noInsights && e && e.lastDays >= 14 && <Badge key="out" tone="warn">Not out in {e.lastDays} days</Badge>,
           ].filter(Boolean).slice(0, 2);
           return (
             <li key={r.name} className="pt-res">

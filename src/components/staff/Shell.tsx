@@ -66,6 +66,7 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
   const name = current ? current.name : "Wrenhaven Senior Living";
   // In alpha (the demo control), sections the alpha doesn't ship leave the menu, and search stops finding their pages.
   const { alpha } = useDemoMode();
+  // Also drops Website's "Your own pages" / "The dining page" sub-label: with no page editor there's no page ownership.
   const noEditor = useHidden("staff.website.editor");
   const noReplies = useHidden("staff.messages.familyReplies");
   // Today's number counts the role dashboards' "Needs you" queue, which alpha replaces with the This week list.
@@ -118,7 +119,7 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
                   {ico(s)}
                   <span className="sx-nav-t">
                     <span>{info[s].label}</span>
-                    {accessLabel[accessOf(me.as, s) ?? "full"] && <small className="pt-nav-part">{accessLabel[accessOf(me.as, s) ?? "full"]}</small>}
+                    {accessLabel[accessOf(me.as, s) ?? "full"] && !(s === "website" && noEditor) && <small className="pt-nav-part">{accessLabel[accessOf(me.as, s) ?? "full"]}</small>}
                   </span>
                   {s === "messages" && replies > 0 && !noReplies && (
                     <span className="sx-nav-badge">

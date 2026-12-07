@@ -15,6 +15,7 @@ import { AreasSettings } from "@/components/staff/portal/Areas";
 import { areasOf, placements } from "@/data/staff/areas";
 import { getAlertRules, getAreaState, getStaffCommunity } from "@/data/staff/server";
 import { isAlpha } from "@/lib/demoMode";
+import { alphaHides } from "@/data/alphaScope";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -89,7 +90,7 @@ export default async function SettingsPage() {
         <SettingsTabs tabs={[
           { k: "team", label: "Team", node: team },
           { k: "approvals", label: "Approvals", node: approvals },
-          { k: "community", label: "Community", node: communityCards(facts, s.slug) },
+          { k: "community", label: "Community", node: communityCards(facts, s.slug, alphaHides("staff.settings.communityFacts")) },
           { k: "print", label: "Print", node: <Card title="Print" sub="One standard template, in standard and large print"><PrintList items={standard} printer="the front desk printer" community={s.brand.name} samples={false} /></Card> },
           { k: "data", label: "Data", node: exportCard(s.brand.name) },
         ]} />
@@ -160,15 +161,18 @@ export default async function SettingsPage() {
   );
 }
 
-/** Community details, floors and areas, activity categories: the same in alpha and beta. */
-function communityCards(facts: CommunityFacts, slug: Parameters<typeof areasOf>[0]) {
+/**
+ * Community details, floors and areas, activity categories. In alpha (`alpha`) the name, phone and address come from
+ * Catapult, which owns the community's facts, and "Who looks after whom" isn't mentioned (it waits for beta).
+ */
+function communityCards(facts: CommunityFacts, slug: Parameters<typeof areasOf>[0], alpha = false) {
   return (
     <div className="sx-grid g-2">
       <Card title="Community details" sub="Used everywhere" action={<Help label="Where these are used" align="end"><p>The website, texts and emails, flyers, the newsletter and the AI’s answers all read these, so a change here shows everywhere.</p></Help>}>
-        <CommunityDetails facts={facts} />
+        <CommunityDetails facts={facts} fromCatapult={alpha} />
       </Card>
       <div className="sx-grid">
-        <Card title="Floors and areas" sub="Set once, used everywhere" action={<Help label="Where these are used" align="end"><p>“Who it’s for” on events, the audience for announcements, and Who looks after whom all use this list.</p></Help>}>
+        <Card title="Floors and areas" sub="Set once, used everywhere" action={<Help label="Where these are used" align="end"><p>{alpha ? "“Who it’s for” on events and the audience for announcements use this list." : "“Who it’s for” on events, the audience for announcements, and Who looks after whom all use this list."}</p></Help>}>
           <AreaList areas={areasOf(slug).map((a) => ({ name: a.name, note: a.note }))} />
         </Card>
         <Card title="Activity categories" sub="What kind of activity it is" action={<Help label="Where these are used" align="end"><p>The event form, the activity sheet and the attendance report. Separate from who an activity is for.</p></Help>}>

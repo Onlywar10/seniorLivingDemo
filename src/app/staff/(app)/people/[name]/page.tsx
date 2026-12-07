@@ -11,7 +11,8 @@ import { INTERESTS } from "@/data/staff/engage";
 import { viewer } from "@/data/staff/portal";
 import { residentProfile } from "@/data/staff/resident";
 import { automationNames, sentAbout } from "@/data/staff/automations";
-import { removalPlan } from "@/data/staff/removal";
+import { alphaRemovalPlan, removalPlan } from "@/data/staff/removal";
+import { isAlpha } from "@/lib/demoMode";
 import { iso, today } from "@/lib/clock";
 import { getAreaState, getStaffCommunity, getStaffRole } from "@/data/staff/server";
 import { presetOf, sectionsFor } from "@/data/staff/shared";
@@ -35,6 +36,9 @@ export default async function ResidentRoute({ params, searchParams }: { params: 
   const p = residentProfile(sc.s.slug, name, await getAreaState());
   if (!p) notFound();
   const me = viewer(sc.s.slug, as);
+  const plan = as === "manager" || presetOf[as] === "Approver" ? removalPlan(sc.s.slug, p.record, p.legal) : undefined;
+  // Alpha (demo control): Remove a resident stays, without the beta parts (invites, family requests, waitlists).
+  const alpha = await isAlpha();
   return (
     <>
       <p className="rs-back">{hasPeople ? <Link className="sx-link" href="/staff/people"><Icon name="left" /> People</Link> : <BackLink fallback="/staff/today" />}</p>
@@ -50,7 +54,7 @@ export default async function ResidentRoute({ params, searchParams }: { params: 
         sent={sentAbout(sc.s.slug, p.record.name)}
         autoNames={automationNames(sc.s.slug)}
         todayIso={iso(today())}
-        removal={as === "manager" || presetOf[as] === "Approver" ? removalPlan(sc.s.slug, p.record, p.legal) : undefined}
+        removal={plan && alpha ? alphaRemovalPlan(plan) : plan}
         as={as}
         approver={sc.s.people[sc.s.roles.approver]?.name ?? ""}
         phone={sc.c.site.phone}

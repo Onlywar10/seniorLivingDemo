@@ -26,6 +26,7 @@ import { memberId } from "../residentHref";
 import { FamilyLink } from "../ResidentLink";
 import { Invite, WelcomeChecklist } from "./People";
 import { useHidden } from "../../demo/DemoMode";
+import { ALPHA_SENDS } from "@/data/staff/alphaSends";
 import { Seats } from "./seats";
 
 export type ResidentTab = "week" | "about" | "family" | "kinlight" | "notes" | "report";
@@ -34,6 +35,20 @@ const first = (n = "") => n.split(" ")[0];
 const statusTone: Record<FamilyStatus, "good" | "info" | "warn" | "neutral"> = { Joined: "good", Invited: "info", "Waiting for a check": "warn", Stopped: "neutral" };
 const kindIcon: Record<TimelineItem["kind"], IconName> = { came: "check", missed: "minus", invite: "sms", photo: "image", visit: "heart", request: "users", celebration: "star", booked: "calendar" };
 const evHref = (e: { id: string; date: string }) => `/staff/calendar?event=${encodeURIComponent(e.id)}&date=${e.date}`;
+
+/**
+ * Alpha: no personal invites or family requests, so a booking or a yes is a plain sign-up, unanswered invites and
+ * family requests go, and (with no 1:1 visit log) so do visits.
+ */
+function asSignups(xs: TimelineItem[], noVisits: boolean): TimelineItem[] {
+  return xs.flatMap((x): TimelineItem[] => {
+    if (x.kind === "request" || (noVisits && x.kind === "visit")) return [];
+    if (x.kind === "invite") return x.title.startsWith("Said yes to ") ? [{ ...x, kind: "booked", title: x.title.replace(/^Said yes to /, "Signed up for "), detail: "Signed up" }] : [];
+    if (x.kind === "booked") return [{ ...x, title: x.title.replace(/^Booked on /, "Signed up for ") }];
+    if (x.kind === "missed") return [{ ...x, detail: "Signed up" }];
+    return [x];
+  });
+}
 
 export function ResidentPage({ p, me, community, interests, tab: initialTab, openWelcome, messageTo, member, sent = [], autoNames = {}, todayIso = "", removal, as = "events", approver = "", phone = "" }: {
   p: ResidentProfile; me: string; community: string; interests: readonly Interest[]; tab: ResidentTab; openWelcome?: boolean; messageTo?: string;
@@ -73,6 +88,13 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
   const noInvites = useHidden("staff.calendar.invites");
   const noRequests = useHidden("staff.calendar.requests");
   const noWaiting = noInvites && noRequests;
+  // Alpha: no interests, no attendance insights, no Report tab or 1:1 visits, no invite or morning-menu texts, and no
+  // AI-handled family replies. Applied as the page renders, so switching the demo mode takes effect straight away.
+  const noInterests = useHidden("staff.people.interests");
+  const noInsights = useHidden("staff.people.insights");
+  const noReport = useHidden("staff.people.report");
+  const noBetaTexts = useHidden("staff.people.kinlightTexts");
+  const noReplies = useHidden("staff.messages.familyReplies");
   const [welcome, setWelcome] = useState(!!openWelcome && !!p.welcome);
   const [kinFor, setKinFor] = useState<string | undefined>(undefined);
   const [removing, setRemoving] = useState(false);
@@ -90,9 +112,16 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
     say(`Sent to ${first(to)} by ${m.via.toLowerCase()}${lang !== "English" ? `, in ${lang}` : ""}. Filed on ${fn}’s page.`);
   };
 
-  const tabs: [ResidentTab, string, number?][] = [
-    ["week", "Their week"], ["about", "About"], ["family", "Family", rec.family.length], ["kinlight", "Kinlight sent", sent.length], ["notes", "Notes", notes.length], ["report", "Report"],
-  ];
+  const sentShown = noBetaTexts ? sent.filter((r) => ALPHA_SENDS.has(r.auto) && !r.combined) : sent;
+  const timelineShown = noInvites || noRequests ? asSignups(timeline, noReport) : timeline;
+  const upcomingShown = noInvites || noRequests ? asSignups(upcoming, noReport) : upcoming;
+  const ownShown = noBetaTexts ? own.filter((m) => !/^(own|inv)-/.test(m.id)) : own;
+  const convosShown = noRequests || noReplies ? Object.fromEntries(Object.entries(convos).map(([k, v]) => [k, v.filter((m) => !(noRequests && m.kind === "request") && !(noReplies && m.kind === "ai"))])) : convos;
+  const tabs: [ResidentTab, string, number?][] = ([
+    ["week", "Their week"], ["about", "About"], ["family", "Family", rec.family.length], ["kinlight", "Kinlight sent", sentShown.length], ["notes", "Notes", notes.length], ["report", "Report"],
+  ] as [ResidentTab, string, number?][]).filter(([k]) => !(k === "report" && noReport));
+  // A link to the Report tab, in alpha, opens their week.
+  const view: ResidentTab = tab === "report" && noReport ? "week" : tab;
   const last30 = p.attended.filter((a) => a.date >= isoDaysAgo(p.today, 30)).length;
 
   return (
@@ -108,7 +137,7 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
           <p className="rs-badges">
             {p.welcome && <Badge tone="accent">New · moved in {p.welcome.movedIn}</Badge>}
             {!rec.photoConsent && <Badge tone="bad">No photo consent</Badge>}
-            {eng.lastDays >= 14 && <Badge tone="warn">Not out in {eng.lastDays} days</Badge>}
+            {eng.lastDays >= 14 && !noInsights && <Badge tone="warn">Not out in {eng.lastDays} days</Badge>}
             <Badge tone="neutral">{last30} {last30 === 1 ? "activity" : "activities"} in 30 days</Badge>
           </p>
         </div>
@@ -116,7 +145,7 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
         {!gone || gone.why === "moved-area" ? <div className="rs-quick" role="group" aria-label={`Quick actions for ${fn}`}>
           {!rec.lantern && !noInvites && <button type="button" className="sx-btn sx-btn-primary" onClick={() => setInviting(true)}><Icon name="calendar" /> Invite to an activity</button>}
           <button type="button" className="sx-btn" onClick={() => message(rec.family.find((m) => m.status === "Joined")?.name ?? rec.family[0]?.name ?? (canText ? rec.name : null))} disabled={!rec.family.length && !canText}><Icon name="sms" /> Message</button>
-          <button type="button" className="sx-btn" onClick={() => setVisit(true)}><Icon name="heart" /> Log a 1:1 visit</button>
+          {!noReport && <button type="button" className="sx-btn" onClick={() => setVisit(true)}><Icon name="heart" /> Log a 1:1 visit</button>}
           <button type="button" className="sx-btn" onClick={() => { setTab("notes"); setNoteOpen(true); }}><Icon name="edit" /> Add a note</button>
         </div> : null}
       </header>
@@ -158,25 +187,25 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
 
       <nav className="rs-tabs" aria-label={`${fn}’s page`}>
         {tabs.map(([k, l, n]) => (
-          <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}{n !== undefined && <small>{n}</small>}</button>
+          <button key={k} type="button" aria-current={view === k ? "page" : undefined} onClick={() => setTab(k)}>{l}{n !== undefined && <small>{n}</small>}</button>
         ))}
       </nav>
 
-      {tab === "week" && <Week fn={fn} timeline={timeline} upcoming={upcoming} />}
-      {tab === "about" && <About rec={rec} setRec={setRec} eng={eng} setEng={setEng} legal={p.legal} interests={interests} fn={fn} />}
-      {tab === "family" && (
-        <Family rec={rec} convos={convos} own={own} canText={canText} onMessage={message} focus={member}
-          sentCount={(n) => sent.filter((r) => r.to === n).length} onSent={(n) => { setKinFor(n); setTab("kinlight"); }}
+      {view === "week" && <Week fn={fn} timeline={timelineShown} upcoming={upcomingShown} alpha={noInvites} />}
+      {view === "about" && <About rec={rec} setRec={setRec} eng={eng} setEng={setEng} legal={p.legal} interests={interests} fn={fn} noInterests={noInterests} />}
+      {view === "family" && (
+        <Family rec={rec} convos={convosShown} own={ownShown} canText={canText} onMessage={message} focus={member}
+          sentCount={(n) => sentShown.filter((r) => r.to === n).length} onSent={(n) => { setKinFor(n); setTab("kinlight"); }}
           onPatch={(who, m) => setRec((r) => ({ ...r, family: m === null ? r.family.filter((x) => x.name !== who) : r.family.map((x) => (x.name === who ? { ...x, ...m } : x)) }))}
           onInvite={(m) => { setRec((r) => ({ ...r, family: [...r.family, m] })); say(`Invite sent to ${m.name} by ${m.channel.toLowerCase()}. One reminder in a few days, then it stops.`); }}
         />
       )}
-      {tab === "kinlight" && <SentByKinlight key={kinFor ?? "all"} rows={sent} names={autoNames} todayIso={todayIso} people={[rec.name, ...rec.family.map((m) => m.name)].filter((n, i, a) => a.indexOf(n) === i)} focus={kinFor} fn={fn} />}
+      {view === "kinlight" && <SentByKinlight key={kinFor ?? "all"} rows={sentShown} names={autoNames} todayIso={todayIso} people={[rec.name, ...rec.family.map((m) => m.name)].filter((n, i, a) => a.indexOf(n) === i)} focus={kinFor} fn={fn} />}
       {removing && removal && <RemoveResident plan={removal} me={me} as={as} admin={as === "manager"} approver={approver} community={community} phone={phone} todayIso={todayIso} onClose={() => setRemoving(false)} />}
-      {tab === "notes" && <Notes fn={fn} notes={notes} open={noteOpen} setOpen={setNoteOpen} onAdd={(text) => { setNotes((n) => [{ id: `new-${Date.now()}`, when: "Just now", by: me, text }, ...n]); setNoteOpen(false); say("Note saved. Staff only."); }} />}
-      {tab === "report" && <Report p={p} community={community} visits={eng.visits.length} />}
+      {view === "notes" && <Notes fn={fn} notes={notes} open={noteOpen} setOpen={setNoteOpen} onAdd={(text) => { setNotes((n) => [{ id: `new-${Date.now()}`, when: "Just now", by: me, text }, ...n]); setNoteOpen(false); say("Note saved. Staff only."); }} />}
+      {view === "report" && <Report p={p} community={community} visits={eng.visits.length} />}
 
-      {compose && <Compose key={compose} rec={rec} to={compose} via={via} setVia={setVia} setTo={(n) => message(n)} history={compose === rec.name ? own : convos[compose] ?? []} onSend={send} onClose={() => setCompose(null)} />}
+      {compose && <Compose key={compose} rec={rec} to={compose} via={via} setVia={setVia} setTo={(n) => message(n)} history={compose === rec.name ? ownShown : convosShown[compose] ?? []} onSend={send} onClose={() => setCompose(null)} />}
       {inviting && (
         <InviteToActivity fn={fn} rec={rec} items={p.suggestions} start={inviting === true ? undefined : inviting} onClose={() => setInviting(false)}
           onSend={(s, text) => {
@@ -331,7 +360,7 @@ const isoDaysAgo = (today: string, n: number) => { const d = new Date(`${today}T
 
 /* ------------------------------------------------------------ their week */
 
-function Week({ fn, timeline, upcoming }: { fn: string; timeline: TimelineItem[]; upcoming: TimelineItem[] }) {
+function Week({ fn, timeline, upcoming, alpha = false }: { fn: string; timeline: TimelineItem[]; upcoming: TimelineItem[]; /** Alpha: sign-ups only, no invites. */ alpha?: boolean }) {
   const byDay = useMemo(() => {
     const m = new Map<string, TimelineItem[]>();
     timeline.forEach((x) => m.set(x.date, [...(m.get(x.date) ?? []), x]));
@@ -345,7 +374,7 @@ function Week({ fn, timeline, upcoming }: { fn: string; timeline: TimelineItem[]
         <header className="rs-sec-h">
           <h2 id="rs-week-h">The last 7 days</h2>
           <small>{came} came · {missed} missed</small>
-          <Help label="About their week" align="end"><p>From attendance, card scans, invites, photos, 1:1 visits and family requests. Families are never told about attendance automatically.</p></Help>
+          <Help label="About their week" align="end"><p>{alpha ? "From attendance (the tap list or the sign-in sheet), sign-ups and photos." : "From attendance, card scans, invites, photos, 1:1 visits and family requests."} Families are never told about attendance automatically.</p></Help>
         </header>
         {byDay.length === 0 ? <p className="pt-empty">Nothing yet. {fn}’s activities appear here once attendance is taken.</p> : (
           <ol className="rs-tl">
@@ -360,7 +389,7 @@ function Week({ fn, timeline, upcoming }: { fn: string; timeline: TimelineItem[]
       </section>
       <section className="sx-card sx-card-body rs-sec" aria-labelledby="rs-up-h">
         <header className="rs-sec-h"><h2 id="rs-up-h">Coming up</h2></header>
-        {upcoming.length ? <ul className="rs-tl-flat">{upcoming.map((x) => <Line key={x.id} x={x} showWhen />)}</ul> : <p className="pt-empty">Nothing booked yet. Try “Invite to an activity”.</p>}
+        {upcoming.length ? <ul className="rs-tl-flat">{upcoming.map((x) => <Line key={x.id} x={x} showWhen />)}</ul> : <p className="pt-empty">{alpha ? `${fn} hasn’t signed up for anything yet.` : "Nothing booked yet. Try “Invite to an activity”."}</p>}
       </section>
     </div>
   );
@@ -383,16 +412,18 @@ function Line({ x, showWhen = false }: { x: TimelineItem; showWhen?: boolean }) 
 
 /* ------------------------------------------------------------ about */
 
-function About({ rec, setRec, eng, setEng, legal, interests, fn }: {
+function About({ rec, setRec, eng, setEng, legal, interests, fn, noInterests = false }: {
   rec: ResidentProfile["record"]; setRec: (f: (r: ResidentProfile["record"]) => ResidentProfile["record"]) => void;
   eng: ResidentProfile["eng"]; setEng: (f: (e: ResidentProfile["eng"]) => ResidentProfile["eng"]) => void; legal?: string; interests: readonly Interest[]; fn: string;
+  /** Alpha: no interests (they drive personal invites, which wait for beta). */
+  noInterests?: boolean;
 }) {
   const [editInts, setEditInts] = useState(false);
   const [story, setStory] = useState<string | null>(null);
   return (
     <section className="sx-card sx-card-body rs-sec">
       <dl className="pt-res-dl rs-about">
-        <div>
+        {!noInterests && <div>
           <dt>Interests <Help label="About interests"><p>Personal invites go out by text for events that match. {eng.invites.sent} sent in the last 30 days; {eng.invites.yes} said yes.</p></Help></dt>
           <dd>
             {editInts ? (
@@ -402,7 +433,7 @@ function About({ rec, setRec, eng, setEng, legal, interests, fn }: {
             ) : <span className="pt-ints">{eng.interests.length ? eng.interests.map((i) => <span key={i}>{i}</span>) : "Not asked yet"}</span>}
             <button type="button" className="sx-link" onClick={() => { if (editInts) say("Interests saved."); setEditInts((x) => !x); }}>{editInts ? "Done" : "Change"}</button>
           </dd>
-        </div>
+        </div>}
         <div className="pt-story">
           <dt>Life story <Badge tone="neutral">Private</Badge> <Help label="About the life story"><p>Written with {fn}, for conversation, activity ideas and 1:1 visits. Never published or sent.</p></Help></dt>
           <dd>
@@ -411,7 +442,7 @@ function About({ rec, setRec, eng, setEng, legal, interests, fn }: {
           </dd>
         </div>
         <div>
-          <dt>How they hear from us <Help label="About their messages"><p>What’s on, their bookings, reminders and invites. Print only: large print at the door and the front desk.</p></Help></dt>
+          <dt>How they hear from us <Help label="About their messages"><p>{noInterests ? "What’s on, their sign-ups and reminders." : "What’s on, their bookings, reminders and invites."} Print only: large print at the door and the front desk.</p></Help></dt>
           <dd>{rec.channel}{rec.channel !== "Print only" ? ` · ${rec.lang}` : ""}</dd>
         </div>
         <div>

@@ -16,6 +16,7 @@ import { useRemove, type FamilyChoice, type Why } from "../removedStore";
 import { say, useMoveCard } from "../store";
 import { Initials } from "../ui";
 import { Drawer } from "./Drawer";
+import { useHidden } from "../../demo/DemoMode";
 
 const first = (n = "") => n.split(" ")[0];
 
@@ -23,6 +24,8 @@ export function RemoveResident({ plan, me, as, admin, approver, community, phone
   plan: RemovalPlan; me: string; as: StaffRole; admin: boolean; approver: string; community: string; phone: string; todayIso: string; onClose: () => void;
 }) {
   const fn = first(plan.name);
+  // Alpha (demo control): no personal invites or dining bookings to stop.
+  const alpha = useHidden("staff.people.kinlightTexts");
   const [why, setWhy] = useState<Why | "">("");
   const [when, setWhen] = useState(todayIso);
   const [area, setArea] = useState(plan.areas.includes("Lantern") ? "Lantern" : plan.areas[0]);
@@ -78,7 +81,7 @@ export function RemoveResident({ plan, me, as, admin, approver, community, phone
           <section className="rr-what" aria-label="What happens straight away">
             <h3>What happens straight away</h3>
             <ul>
-              <li><Icon name="sms" /><span><b>Every automatic message about {fn} stops</b>: invites, reminders, “Your week”, family updates about them, celebrations and dining bookings{plan.autos.length ? ` (${plan.autoTotal} last week: ${plan.autos.slice(0, 4).map((a) => a.name).join("; ")}${plan.autos.length > 4 ? "…" : ""})` : ""}.</span></li>
+              <li><Icon name="sms" /><span><b>Every automatic message about {fn} stops</b>: {alpha ? "reminders, “Your week”, family updates about them and celebrations" : "invites, reminders, “Your week”, family updates about them, celebrations and dining bookings"}{plan.autos.length ? ` (${plan.autoTotal} last week: ${plan.autos.slice(0, 4).map((a) => a.name).join("; ")}${plan.autos.length > 4 ? "…" : ""})` : ""}.</span></li>
               <li><Icon name="calendar" /><span><b>{plan.events.length ? `Taken off ${plan.events.length} upcoming ${plan.events.length === 1 ? "event" : "events"}` : "No upcoming events booked"}</b>{plan.events.length > 0 && <>: {plan.events.map((e) => `${e.title} (${e.when})${e.seatTo ? `, the seat goes to ${e.seatTo}` : ""}`).join("; ")}.</>}</span></li>
               <li><Icon name="mail" /><span><b>Out of the newsletter, birthdays and photo suggestions</b>{plan.celebrations.length ? ` (${plan.celebrations.join(", ")})` : ""}{plan.photos.length ? `; no longer suggested in photos: ${plan.photos.join(", ")}` : ""}.</span></li>
               <li><Icon name="check" /><span><b>{plan.requests.length + plan.cards.length ? "Open requests and “ask in person” items about them close" : "No open requests about them"}</b>{plan.requests.length ? `: ${plan.requests.join("; ")}` : ""}{plan.cards.length ? `. ${plan.cards.length} ${plan.cards.length === 1 ? "card leaves" : "cards leave"} Today.` : ""}</span></li>

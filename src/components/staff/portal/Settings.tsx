@@ -155,8 +155,11 @@ export interface CommunityFacts {
   care: { name: string; note?: string }[];
 }
 
-/** The community's details: name, phone, hours, restaurants, rooms and care areas. Everything else reads these. */
-export function CommunityDetails({ facts }: { facts: CommunityFacts }) {
+/**
+ * The community's details: name, phone, hours, restaurants, rooms and care areas. Everything else reads these.
+ * `fromCatapult` (alpha): Catapult owns the community's facts, so name, phone and address are read-only here.
+ */
+export function CommunityDetails({ facts, fromCatapult = false }: { facts: CommunityFacts; fromCatapult?: boolean }) {
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState(facts);
   const [saved, setSaved] = useState(false);
@@ -165,9 +168,9 @@ export function CommunityDetails({ facts }: { facts: CommunityFacts }) {
   return (
     <div className="st-facts">
       <dl className="st-dl">
-        <div><dt>Name</dt><dd>{f.name}</dd></div>
-        <div><dt>Main phone</dt><dd>{field("Main phone", f.phone, (v) => setF({ ...f, phone: v }))}</dd></div>
-        <div><dt>Address</dt><dd>{f.address}</dd></div>
+        <div><dt>Name</dt><dd>{f.name}{fromCatapult && <small className="sx-hint"> · From Catapult</small>}</dd></div>
+        <div><dt>Main phone</dt><dd>{fromCatapult ? <span>{f.phone}<small className="sx-hint"> · From Catapult</small></span> : field("Main phone", f.phone, (v) => setF({ ...f, phone: v }))}</dd></div>
+        <div><dt>Address</dt><dd>{f.address}{fromCatapult && <small className="sx-hint"> · From Catapult</small>}</dd></div>
         {f.hours.map((h, i) => (
           <div key={h.label}><dt>{h.label}</dt><dd>{field(`${h.label} hours`, h.value, (v) => setF({ ...f, hours: f.hours.map((x, j) => (j === i ? { ...x, value: v } : x)) }))}</dd></div>
         ))}
@@ -198,7 +201,7 @@ export function CommunityDetails({ facts }: { facts: CommunityFacts }) {
         ) : saved ? (
           <span className="al-done good" role="status"><Icon name="check" /> Saved everywhere</span>
         ) : (
-          <button type="button" className="sx-btn sx-btn-sm" onClick={() => setEdit(true)}><Icon name="edit" /> Change phone or hours</button>
+          <button type="button" className="sx-btn sx-btn-sm" onClick={() => setEdit(true)}><Icon name="edit" /> {fromCatapult ? "Change hours" : "Change phone or hours"}</button>
         )}
       </div>
     </div>
