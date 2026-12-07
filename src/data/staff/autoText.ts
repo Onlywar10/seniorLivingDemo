@@ -93,6 +93,9 @@ export interface LogRow {
   fail?: string;
   /** Extra texts that day, sent as one (no more than the daily limit). */
   combined?: boolean;
+  /** Alpha (demo control): the text as the alpha sends it, when that differs (a resident's event reminder ends with
+   * the link to their Sign up page). Show it instead of `text` in alpha. */
+  alphaText?: string;
 }
 
 /** "Today, 9:00 am", "Yesterday, 4:10 pm", "Tue, Nov 10, 9:00 am", from minutes relative to today. */

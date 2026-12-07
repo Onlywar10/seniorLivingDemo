@@ -664,6 +664,8 @@ function buildLog(slug: CommunitySlug): { rows: LogRow[]; changeEvent?: { title:
     r.text = fillIn(defs.get("e-remind")!.text.en, v("en"));
     if (lg && lg !== "en") r.original = fillIn(defs.get("e-remind")!.text[lg], v(lg));
   }
+  // Alpha (demo control): a resident's reminder ends with the link to their Sign up page, to cancel or join more.
+  for (const r of out) if (r.auto === "e-remind" && byName.get(r.to)?.kind === "resident" && !byName.get(r.to)?.lantern) r.alphaText = `${r.text} Can’t make it after all, or want to join something else? ${x.domain}/w/${weekToken(r.to)}/sign-up`;
 
   // One change this week: a capped activity moved 30 minutes later, two days before it ran. Everyone booked is told.
   const changed = [...evs.filter((e) => residentOnly(e) && e.cap && !isTrip(e) && e.off <= -1 && e.off >= -5)].sort((a, b) => (b.taken ?? 0) - (a.taken ?? 0))[0];

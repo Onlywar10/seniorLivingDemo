@@ -11,7 +11,7 @@ import { interestsFromTitle } from "@/lib/eventInterests";
 import { draftDescription, draftPlan } from "@/lib/eventPlan";
 import { placesText } from "@/lib/places";
 import { applyChanges, keyOf, useCommunityChanges, writerFor } from "../staff/eventStore";
-import { WeekPage, type WeekItem } from "./WeekPage";
+import { WeekPage, type WeekItem, type WeekView } from "./WeekPage";
 
 /** A week-page event in the shape the staff changes apply to. */
 export const poolToCal = (e: PoolEvent): CalEvent => ({ ...e, catLabel: "", booked: e.booked?.map((name) => ({ name, via: "" })) });
@@ -51,7 +51,8 @@ function pickFew(items: WeekItem[]): WeekItem[] {
   return items.map((x) => (keep.has(x.key) ? x : { ...x, picked: [] }));
 }
 
-export function LiveWeek({ data }: { data: WeekPageData }) {
+/** One resident's page: Your week (the whole week, or today first) or Sign up, with links between the two. */
+export function LiveWeek({ data, view = "week", signUpHref, weekHref }: { data: WeekPageData; view?: WeekView; signUpHref?: string; weekHref?: string }) {
   const ch = useCommunityChanges(data.slug);
   const w = useMemo(() => writerFor(data.slug), [data.slug]);
   const events = useMemo(() => applyChanges(data.events.map(poolToCal), ch), [data.events, ch]);
@@ -66,7 +67,10 @@ export function LiveWeek({ data }: { data: WeekPageData }) {
       nowMin={data.nowMin}
       phone={data.brand.phone}
       items={items}
-      onGo={(x) => { const e = find(x); if (e) w.book(e, data.resident.name, "Said yes on their week page"); }}
+      view={view}
+      signUpHref={signUpHref}
+      weekHref={weekHref}
+      onGo={(x) => { const e = find(x); if (e) w.book(e, data.resident.name, view === "signup" ? "Said yes on their Sign up page" : "Said yes on their week page"); }}
       onCancel={(x) => { const e = find(x); if (e) w.unbook(e, data.resident.name); }}
     />
   );

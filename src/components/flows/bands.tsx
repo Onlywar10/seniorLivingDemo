@@ -601,10 +601,10 @@ export function buildBands(slug: CommunitySlug, { alpha = false }: { alpha?: boo
   /* -------------------------------------------------------- the bands */
 
   const photoLine = `${fam.photo.title} 📷`;
-  const x = moreScreens(slug);
+  const x = moreScreens(slug, alpha);
   const em = familyEmails(slug);
   const pe = prospectEmails(slug);
-  const re = residentEmails(slug);
+  const re = residentEmails(slug, alpha);
   const se = staffEmails(slug);
   const R = first(x.resident);
   const bands: Band[] = [
@@ -721,16 +721,18 @@ export function buildBands(slug: CommunitySlug, { alpha = false }: { alpha?: boo
           id: "r-today",
           email: re.today,
           title: "Know what’s on today",
-          hook: "Every morning, today’s activities by text for residents who opt in. The same calendar, menus and flyers are printed in large print for every door.",
+          hook: "Every morning, for residents who opt in, a short good-morning text with the link to their own week page: what’s on today and what they’re signed up for. The same calendar, menus and flyers are printed in large print for every door.",
           steps: [
-            { id: "r-today-text", scene: "text", label: "Today’s activities", actor: "auto", when: "Every morning, 8 am", text: `Good morning, ${R}!`, preview: phones(x.resMorning) },
+            { id: "r-today-text", scene: "text", label: "Here’s your day", actor: "auto", when: "Every morning, 8 am", text: `Good morning, ${R}!`, preview: alpha ? phones(x.resMorning, x.resToday) : phones(x.resMorning) },
             { id: "r-today-print", scene: "print", label: "In large print too", actor: "auto", with: true, when: "Calendar, menus and flyers", preview: join(paperOf(calendarPaper), paperOf(menuPaper), paperOf(flyerPaper)) },
           ],
         },
         {
           id: "r-week",
           title: "Your week",
-          hook: `Every Sunday, ${R}’s own week by text or email: what ${R} is booked on, trips with their departure times, and invites that match what ${R} enjoys. One word books a seat. The same week comes printed in large print.`,
+          hook: alpha
+            ? `Every Sunday, ${R}’s own week by text or email: what ${R} is signed up for, trips with their departure times, and the link to ${R}’s week page, where Sign up lists everything on. The same week comes printed in large print.`
+            : `Every Sunday, ${R}’s own week by text or email: what ${R} is booked on, trips with their departure times, and invites that match what ${R} enjoys. One word books a seat. The same week comes printed in large print.`,
           steps: [
             { id: "r-week-text", scene: "text", label: "Your week", actor: "auto", when: "Sunday, 8 am", text: `Your week, ${R}`, preview: phones(x.resWeekText) },
             { id: "r-week-print", scene: "print", label: "Printed too", actor: "auto", with: true, when: "Under the door on Monday", preview: paperOf(x.resWeek) },

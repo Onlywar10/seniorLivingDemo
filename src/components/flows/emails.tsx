@@ -8,6 +8,7 @@ import { communities, type CommunitySlug } from "@/data/communities";
 import { kindOf } from "@/data/shared";
 import { getStaffData } from "@/data/staff";
 import { addDays, dayShort, fmtTime, fromIso, iso, today } from "@/lib/clock";
+import { weekToken } from "@/lib/residentLink";
 import type { FlowEmail } from "./types";
 
 const dayOf = (d: string) => dayShort(fromIso(d)).split(",")[0];
@@ -415,7 +416,8 @@ export function prospectEmails(slug: CommunitySlug): Record<"inquiry" | "tour" |
 
 /* ---------------------------------------------------------------- residents */
 
-export function residentEmails(slug: CommunitySlug): Record<"today" | "booked" | "alert" | "join", FlowEmail> {
+/** `alpha` (the demo control): no reply-YES sign-ups; the weekly email points to their week page instead. */
+export function residentEmails(slug: CommunitySlug, alpha = false): Record<"today" | "booked" | "alert" | "join", FlowEmail> {
   const c = communities[slug];
   const s = getStaffData(slug);
   const name = c.site.name;
@@ -457,7 +459,7 @@ export function residentEmails(slug: CommunitySlug): Record<"today" | "booked" |
     node: (
       <EmailDoc from={name} domain={domain} to={to} subject={`This week at ${name}`} when="Monday, 7:00 AM" name={name} foot={foot}>
         <section className="em-sec">
-          <p>Good morning, {mom}! Here’s what’s on this week. Reply YES to anything with limited places and we’ll save you one.</p>
+          <p>{alpha ? <>Good morning, {mom}! Here’s what’s on this week. To sign up, tap <b>I’ll go</b> on your week page: {domain}/w/{weekToken(to)}</> : <>Good morning, {mom}! Here’s what’s on this week. Reply YES to anything with limited places and we’ll save you one.</>}</p>
           {byDay.map(({ d, evs }) => (
             <div key={d}>
               <h4>{dayShort(fromIso(d))}</h4>

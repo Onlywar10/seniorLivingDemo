@@ -3,13 +3,14 @@
 // the family's "we’ll check with the resident first" step, the acknowledgement to a website question, and the staff screens where
 // every hand-off lands. Server only: everything comes from the community's own data, so Kestrel Point gets its own.
 import type { ReactNode } from "react";
-import { LockScreen, MailMessage, SmsThread, type TourStep } from "@/components/phone/Phone";
+import { Browser, LockScreen, MailMessage, SmsThread, type TourStep } from "@/components/phone/Phone";
 import { family, keyEvents, prospectPicks, upcomingEvents, first, enWhen, StaffHead, LOGO } from "@/components/phone/stories";
 import { communities, type CommunitySlug } from "@/data/communities";
 import { kindOf } from "@/data/shared";
 import { getStaffData } from "@/data/staff";
 import { prospectMessages } from "@/data/staff/alpha";
 import { addDays, dayShort, fmtTime, fromIso, iso, longDate, today } from "@/lib/clock";
+import { weekToken } from "@/lib/residentLink";
 
 /** "Veterans Day: Bus Trip to the Veterans Day Parade" → "Bus Trip to the Veterans Day Parade". */
 const short = (title: string) => (title.split(":").pop() ?? title).trim();
@@ -60,7 +61,9 @@ function Stages({ items }: { items: { label: string; state: "done" | "now" | "to
   );
 }
 
-export function moreScreens(slug: CommunitySlug) {
+/** `alpha` (the demo control): no personal invites or reply-YES sign-ups, and no family RSVPs; Your week puts today
+ * first and links to Sign up. */
+export function moreScreens(slug: CommunitySlug, alpha = false) {
   const c = communities[slug];
   const s = getStaffData(slug);
   const name = c.site.name;
@@ -93,15 +96,46 @@ export function moreScreens(slug: CommunitySlug) {
 
   /* ---------------------------------------------------------------- a resident's phone */
 
-  const morning = `Good morning, ${mom}! Today at ${name}:\n${todays.map((e) => `• ${fmtTime(e.start)} ${e.title} (${e.room})`).join("\n")}\n\nReply STOP to stop these texts.`;
+  // The morning text is a greeting and the link to their week page; the page has the day (both modes).
+  const weekLink = `${domain}/w/${weekToken(resident)}`;
+  const morning = `Good morning, ${mom}! Here’s your day: ${weekLink}`;
   const offer = `${name}: seats are limited on the ${trip}, ${tripWhen}. Want one? Reply YES and the activities team will confirm.`;
   const booked = `You’re booked, ${mom}! ${trip}, ${enWhen(outing)}.\n\nPickup: the bus leaves the ${outing.room} at ${fmtTime(outing.start)}. Please be there by ${meet}.\nBring: a warm jacket and comfortable shoes. Water is on the bus.\n${going} neighbours are going. Questions? Ask ${first(nora.name)} at the front desk.`;
   const resMorning: TourStep = {
     label: "This morning’s text",
     time: "8:00",
     dark: true,
-    caption: `${resident} opted in for texts. At 8 am, today’s activities arrive. The same list is printed for every door.`,
+    caption: `${resident} opted in for texts. At 8 am, a short good morning and the link to ${mom}’s week page: no list in the text, the day is on the page. The calendar is still printed for every door.`,
     screen: <LockScreen date={longDate(t)} time="8:00" wallpaper="/img/gardening.jpg" notices={[{ app: "Messages", title: name, text: morning, time: "now" }]} />,
+  };
+  // Alpha: the link opens Your week with today at the top, then what they're signed up for, then Sign up.
+  const mine = [outing, musical].filter((e) => e.date > iso(t)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const resToday: TourStep = {
+    label: "Here’s your day",
+    time: "8:01",
+    caption: `The link opens ${mom}’s week page: today at the top, then what ${mom} is signed up for. “Sign up for something” lists the whole week, each with I’ll go.`,
+    screen: (
+      <Browser host={weekLink}>
+        <div className="ph-pl">
+          <div className="ph-pl-brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={LOGO} alt="" />
+            {name}
+          </div>
+          <p className="ph-pl-hi">Your week, {mom}</p>
+          <div className="ph-pl-card">
+            <span className="ph-pl-tag">Today · {longDate(t)}</span>
+            {todays.length ? todays.map((e) => <span key={e.id} className="ph-pl-meta"><b>{fmtTime(e.start)}</b> {e.title}{e.room ? ` · ${e.room}` : ""}</span>) : <span className="ph-pl-meta">Nothing else is on today.</span>}
+          </div>
+          <div className="ph-pl-card">
+            <h4>The rest of your week</h4>
+            {mine.length ? mine.map((e) => <span key={e.id} className="ph-pl-meta">✓ <b>{day(e.date)} {fmtTime(e === outing ? outing.start - 15 : e.start)}</b> {e.title}{e === outing ? ` · meet in the ${outing.room}` : ""}</span>) : <span className="ph-pl-meta">Nothing else yet.</span>}
+          </div>
+          <span className="ph-pl-btn">Sign up for something</span>
+          <p className="ph-pl-small">This link is just for you. No password needed.</p>
+        </div>
+      </Browser>
+    ),
   };
   const resOffer: TourStep = {
     label: "A seat on the outing?",
@@ -119,7 +153,7 @@ export function moreScreens(slug: CommunitySlug) {
         date={longDate(fromIso(outing.date))}
         time={fmtTime(outing.start - 60).split(" ")[0]}
         wallpaper="/img/gardening.jpg"
-        notices={[{ app: "Messages", title: name, text: `In an hour: ${trip}. The bus leaves the ${outing.room} at ${fmtTime(outing.start)}. See you there, ${mom}!`, time: "now" }]}
+        notices={[{ app: "Messages", title: name, text: `In an hour: ${trip}. The bus leaves the ${outing.room} at ${fmtTime(outing.start)}. See you there, ${mom}!${alpha ? ` Can’t make it after all? ${weekLink}/sign-up` : ""}`, time: "now" }]}
       />
     ),
   };
@@ -192,7 +226,7 @@ export function moreScreens(slug: CommunitySlug) {
   const resWeek = (
     <Paper title={`${resident} · your week`} sub="Large print · 18 pt · slipped under the door on Monday" size="lg">
       <ul className="fl-paper-list">
-        {[outing, musical, barbecue]
+        {(alpha ? [outing, musical] : [outing, musical, barbecue])
           .slice()
           .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
           .map((e) => (
@@ -213,17 +247,21 @@ export function moreScreens(slug: CommunitySlug) {
   // "Your week": the Sunday text for residents who opt in, from the same bookings as the printed sheet, with the trip's
   // departure time and two invites that match what they enjoy.
   const weekInvites = soon.filter((e) => kindOf(e) === "resident" && !e.lantern && e.date > iso(t) && e.title !== outing.title && e.title !== musical.title && /bridge|bingo|club|trivia|card|music|movie|garden|paint|craft/i.test(e.title)).filter((e, i, a) => a.findIndex((y) => y.title === e.title) === i).slice(0, 2);
-  const weekLines = [outing, musical, barbecue]
+  const weekLines = (alpha ? [outing, musical] : [outing, musical, barbecue])
     .slice()
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
     .map((e) => `• ${day(e.date)} ${fmtTime(e.start)} ${e.title}${e === outing ? ` (the bus leaves the ${outing.room} at ${fmtTime(outing.start)}; be there by ${meet})` : e === barbecue ? ` (${me} is coming)` : ""}`);
   const inviteLines = weekInvites.map((e) => `• ${day(e.date)} ${fmtTime(e.start)} ${e.title}`);
-  const weekText = [`Good morning, ${mom}! Your week at ${name}:`, ...weekLines, ...(inviteLines.length ? ["", "You might enjoy:", ...inviteLines, "Reply YES to join."] : [])].join("\n");
+  const weekText = alpha
+    ? [`Good morning, ${mom}! Your week at ${name}:`, ...weekLines, "", `See it all, and sign up for more: ${weekLink}`].join("\n")
+    : [`Good morning, ${mom}! Your week at ${name}:`, ...weekLines, ...(inviteLines.length ? ["", "You might enjoy:", ...inviteLines, "Reply YES to join."] : [])].join("\n");
   const resWeekText: TourStep = {
     label: "Your week",
     time: "8:00",
-    caption: `Every Sunday morning, ${mom}’s own week by text (or email): what ${mom} is booked on, the trip’s departure time, and invites that match what ${mom} enjoys. Reply YES to join one.`,
-    screen: <SmsThread {...th} bubbles={[{ time: "Sunday 8:00 AM", text: weekText }, ...(weekInvites[0] ? [{ me: true, text: "YES" }, { time: "8:04 AM", text: `You’re booked for ${weekInvites[0].title}, ${day(weekInvites[0].date)} ${fmtTime(weekInvites[0].start)}. See you there, ${mom}!` }] : [])]} />,
+    caption: alpha
+      ? `Every Sunday morning, ${mom}’s own week by text (or email): what ${mom} is signed up for, the trip’s departure time, and the link to ${mom}’s week page to sign up for more.`
+      : `Every Sunday morning, ${mom}’s own week by text (or email): what ${mom} is booked on, the trip’s departure time, and invites that match what ${mom} enjoys. Reply YES to join one.`,
+    screen: <SmsThread {...th} bubbles={[{ time: "Sunday 8:00 AM", text: weekText }, ...(!alpha && weekInvites[0] ? [{ me: true, text: "YES" }, { time: "8:04 AM", text: `You’re booked for ${weekInvites[0].title}, ${day(weekInvites[0].date)} ${fmtTime(weekInvites[0].start)}. See you there, ${mom}!` }] : [])]} />,
   };
 
   /* ---------------------------------------------------------------- the family, while the resident is asked */
@@ -570,6 +608,7 @@ export function moreScreens(slug: CommunitySlug) {
     musical,
     idea,
     resMorning,
+    resToday,
     resOffer,
     resReminder,
     resChange,
