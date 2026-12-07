@@ -15,11 +15,12 @@ import { placements } from "@/data/staff/areas";
 import { surveySignals } from "@/data/staff/surveys";
 import { diningRequests } from "@/data/staff/dining";
 import { getAlertRules, getAreaState, getStaffCommunity, getStaffRole } from "@/data/staff/server";
-import { accessOf, type StaffRole, tourCheckIns } from "@/data/staff/shared";
+import { accessOf, ago, nextDigest, type StaffData, type StaffRole, tourCheckIns } from "@/data/staff/shared";
 import { counts, groupOf } from "@/data/staff/signals";
 import { didThisWeek, weekNumbers } from "@/data/staff/week";
 import { dayName, fmtTime, fromIso, greeting, iso, longDate, nowMinutes, today } from "@/lib/clock";
 import { communitySlugs } from "@/lib/sites";
+import { isAlpha } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -37,7 +38,10 @@ const emptyFor: Record<StaffRole, string> = {
 export default async function TodayPage() {
   const as = await getStaffRole();
   const sc = await getStaffCommunity();
-  if (!sc) return <AllCommunities as={as} />;
+  const alpha = await isAlpha();
+  if (!sc) return <AllCommunities as={as} alpha={alpha} />;
+  // Alpha (demo control): one "This week" list in place of the role dashboards (staff.today in src/data/alphaScope.ts).
+  if (alpha) return <ThisWeek as={as} s={sc.s} />;
   const { s, c } = sc;
   const slug = s.slug;
   const me = viewer(slug, as);
@@ -156,7 +160,7 @@ export default async function TodayPage() {
 }
 
 /** "All communities": every community side by side, with what's waiting for this person in each. */
-function AllCommunities({ as }: { as: StaffRole }) {
+function AllCommunities({ as, alpha }: { as: StaffRole; alpha: boolean }) {
   const me = viewer(communitySlugs[0], as);
   return (
     <div className="pt-today">
@@ -190,16 +194,118 @@ function AllCommunities({ as }: { as: StaffRole }) {
               <ul className="pt-week">
                 <li><span><b>Needs you today</b></span><span><b>{q.length}</b></span></li>
                 <li><span><b>Posts to approve</b></span><span>{s.approvals.length}</span></li>
-                <li><span><b>Family concerns open</b></span><span>{open}</span></li>
+                {!alpha && <li><span><b>Family concerns open</b></span><span>{open}</span></li>}
                 <li><span><b>Families reached this week</b></span><span>{s.weekKpis.familiesReached} of {s.community.families}</span></li>
               </ul>
             </section>
           );
         })}
       </div>
-      {accessOf(as, "reports") === "full" && (
+      {accessOf(as, "reports") === "full" && !alpha && (
         <p><Link className="sx-btn" href="/staff/reports/communities"><Icon name="chart" /> Every community side by side, in Reports</Link></p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Alpha: Today is one list for everyone, "This week": the approvals waiting (or, for someone who posts, their own posts
+ * waiting), the posts due (photos wanted from what they led, and the weekly post before Sunday's digest) and today's
+ * events, with attendance once each one ends. No role dashboards, suggestions or signal rules.
+ */
+function ThisWeek({ as, s }: { as: StaffRole; s: StaffData }) {
+  const slug = s.slug;
+  const me = viewer(slug, as);
+  const t = today();
+  const now = nowMinutes();
+  const approver = as === "events" || as === "manager";
+  const canPost = !!accessOf(as, "post");
+  const canCal = !!accessOf(as, "calendar") && accessOf(as, "calendar") !== "view";
+  const who = (k: string) => s.people[k]?.name ?? k;
+
+  /* ---------- Approvals waiting: what this person approves, or their own posts waiting for someone else */
+  const approvals = approver ? s.approvals.filter((a) => a.to === as) : s.approvals.filter((a) => a.by === me.key);
+  const newsletter = accessOf(as, "newsletter") === "full";
+
+  /* ---------- Posts due: photos wanted from what they led today, and the weekly post */
+  const photoTasks = queueAll(slug).filter((q) => q.kind === "task" && q.signal === "photos" && q.for.includes(as));
+
+  /* ---------- Events today */
+  const todayIso = iso(t);
+  const events = calendarEvents(slug, t, 1).filter((e) => e.date === todayIso && !e.cancelled && (as !== "lantern" || e.lantern)).sort((a, b) => a.start - b.start);
+  const evHref = (id: string, extra = "") => `/staff/calendar?event=${encodeURIComponent(id)}&date=${todayIso}${extra}`;
+
+  return (
+    <div className="pt-today">
+      <header className="pt-hello">
+        <div>
+          <h1>{greeting()}, <em>{me.first}</em></h1>
+          <p>{longDate(t)} · This week</p>
+        </div>
+        {canPost && (
+          <Link href="/staff/post" className="sx-btn sx-btn-terra sx-btn-lg pt-post">
+            <Icon name="plus" /> Post something
+          </Link>
+        )}
+      </header>
+      <div className="pt-day-grid">
+        <section className="sx-card pt-tcard" aria-labelledby="tw-ap-h">
+          <header className="pt-tcard-h"><h2 id="tw-ap-h">{approver ? "Approvals waiting" : "Your posts waiting for approval"}</h2></header>
+          <ul className="pt-week">
+            {approvals.map((a) => (
+              <li key={a.id}>
+                <span><b>{a.title}</b><small>{a.kind} · {approver ? `from ${who(a.by)}` : `with ${a.to === "events" ? "the activities director" : "the executive director"}`} · {ago(a.mins)}</small></span>
+                <span>{approver ? <Link className="sx-btn sx-btn-sm sx-btn-primary" href={a.event ? `/staff/post?approve=${a.id}` : `/staff/card/post-${a.id}`}>Review</Link> : <Badge tone="info">Waiting</Badge>}</span>
+              </li>
+            ))}
+            {approver && newsletter && (
+              <li>
+                <span><b>This week’s newsletter</b><small>Built automatically · goes out {nextDigest()} once it’s approved</small></span>
+                <span><Link className="sx-btn sx-btn-sm" href="/staff/newsletter">Open</Link></span>
+              </li>
+            )}
+            {!approvals.length && !(approver && newsletter) && <li><span className="sx-hint">{approver ? "Nothing waiting for you to approve." : "Nothing of yours is waiting."}</span></li>}
+          </ul>
+        </section>
+
+        {canPost && (
+          <section className="sx-card pt-tcard" aria-labelledby="tw-po-h">
+            <header className="pt-tcard-h"><h2 id="tw-po-h">Posts due</h2></header>
+            <ul className="pt-week">
+              {photoTasks.map((q) => q.kind === "task" && (
+                <li key={q.id}>
+                  <span><b>{q.title}</b><small>{q.context ?? "Photos wanted"} · {q.dueLabel ?? "today"}</small></span>
+                  <span>{q.main.href && canCal ? <Link className="sx-btn sx-btn-sm sx-btn-primary" href={q.main.href}><Icon name="image" /> Add photos</Link> : <Link className="sx-btn sx-btn-sm" href="/staff/post">Post</Link>}</span>
+                </li>
+              ))}
+              <li>
+                <span><b>This week’s post</b><small>{s.weekKpis.postsThisWeek} posted so far · the digest goes out {nextDigest()}</small></span>
+                <span><Link className="sx-btn sx-btn-sm" href="/staff/post">Post</Link></span>
+              </li>
+            </ul>
+          </section>
+        )}
+
+        <section className="sx-card pt-tcard" aria-labelledby="tw-ev-h">
+          <header className="pt-tcard-h"><h2 id="tw-ev-h">{as === "lantern" ? "Lantern events today" : "Events today"}</h2>{canCal && <Link className="sx-link" href="/staff/calendar">Calendar</Link>}</header>
+          <ul className="pt-week">
+            {events.map((e) => {
+              const ended = (e.end ?? e.start + 60) <= now;
+              return (
+                <li key={e.id}>
+                  <span><b>{fmtTime(e.start)} · {e.title}</b><small>{e.room}{e.leader ? ` · ${e.leader}` : ""}{e.came ? ` · ${e.came.n} came` : ""}</small></span>
+                  <span>
+                    {canCal && ended && !e.came ? <Link className="sx-btn sx-btn-sm sx-btn-primary" href={evHref(e.id, "&attend=1")}><Icon name="users" /> Attendance</Link>
+                      : canCal ? <Link className="sx-btn sx-btn-sm" href={evHref(e.id)}>Open</Link>
+                      : e.start <= now && !ended ? <Badge tone="good">On now</Badge> : null}
+                  </span>
+                </li>
+              );
+            })}
+            {!events.length && <li><span className="sx-hint">Nothing on the calendar today.</span></li>}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

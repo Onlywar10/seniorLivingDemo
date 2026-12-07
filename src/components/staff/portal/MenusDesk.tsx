@@ -18,6 +18,7 @@ import { MealTimes, type CycleValue } from "./MenusCalendar";
 import { MenusSetup, templateName } from "./MenusSetup";
 import { RestaurantView } from "./MenusTemplates";
 import { LiveToday, type LiveMenu } from "./MenusToday";
+import { useHidden } from "../../demo/DemoMode";
 
 const dayOf = (isoDate: string) => dayName(fromIso(isoDate));
 const short = (isoDate: string) => shortDate(fromIso(isoDate));
@@ -48,8 +49,14 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
 }) {
   // The chosen restaurant is kept in the address (?room=millpond), so a link or a reload opens the same one.
   const [vi, setVi] = useState(() => Math.max(0, week.venues.findIndex((v) => v.venue.key === room)));
+  // Alpha (demo control), from src/data/alphaScope.ts: weekly menus, meal periods, specials and print stay; no menu
+  // import (the Kinlight team does it at onboarding), restaurant setup, or cycle and template wording.
+  const noImport = useHidden("staff.menus.import");
+  const noSetup = useHidden("staff.menus.setup");
+  const noCycle = useHidden("staff.menus.cycle");
+  const noTemplates = useHidden("staff.menus.templates");
   const [adding, setAdding] = useState(false);
-  const [importing, setImporting] = useState<SampleKey | "open" | null>(() => (start === "import" ? "open" : start && ["juniper", "millpond", "perch", "thanksgiving"].includes(start) ? (start as SampleKey) : null));
+  const [importing, setImporting] = useState<SampleKey | "open" | null>(() => (noImport ? null : start === "import" ? "open" : start && ["juniper", "millpond", "perch", "thanksgiving"].includes(start) ? (start as SampleKey) : null));
   const handles = useRef<Record<string, RoomHandle>>({});
   const register = useCallback<Register>((key, h) => { handles.current[key] = h; }, []);
   // Open checks per restaurant, reported by each restaurant, for "next week" on its line.
@@ -83,16 +90,16 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
         <header className="sx-card-head">
           <div>
             <h2 id="mn-pick-h">Your restaurants
-              <Help label="About restaurants and how they plan">
+              {!noCycle && <Help label="About restaurants and how they plan">
                 <p>Each restaurant follows how its kitchen already plans: a <b>cycle menu</b> that rolls forward each week, an <b>always-available</b> menu with a daily special, or <b>daily specials</b> filled each morning.</p>
                 <p>Kinlight never makes up a dish, a price or a tag. Everything comes from what the kitchen gives it.</p>
-              </Help>
+              </Help>}
             </h2>
             <p>{week.publishedAhead} · a week ahead, as Title 22 asks</p>
           </div>
           <span className="pt-act" style={{ margin: 0 }}>
-            {canEdit && !importing && <button type="button" className="sx-btn sx-btn-terra" onClick={() => setImporting("open")}><Icon name="upload" /> Bring in a menu</button>}
-            {canEdit && !adding && <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" onClick={() => setAdding(true)}><Icon name="plus" /> Add a restaurant</button>}
+            {canEdit && !importing && !noImport && <button type="button" className="sx-btn sx-btn-terra" onClick={() => setImporting("open")}><Icon name="upload" /> Bring in a menu</button>}
+            {canEdit && !adding && !noSetup && <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" onClick={() => setAdding(true)}><Icon name="plus" /> Add a restaurant</button>}
           </span>
         </header>
         <div className="sx-card-body">
@@ -114,7 +121,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
                       document.getElementById(`mn-tab-${week.venues[m].venue.key}`)?.focus();
                     }}>
                     <span className="mn-line-n"><Icon name={x.bar ? "coffee" : "fork"} /> <b>{x.venue.name}</b></span>
-                    <span className="mn-line-p">{templateName(x.template)}{x.template === "standing" && x.slots?.length ? " + daily special" : ""} · {x.line.replace(/^.*?· /, "")}</span>
+                    <span className="mn-line-p">{noTemplates ? x.line.replace(/^.*?· /, "") : <>{templateName(x.template)}{x.template === "standing" && x.slots?.length ? " + daily special" : ""} · {x.line.replace(/^.*?· /, "")}</>}</span>
                   </button>
                   <span className="mn-line-s"><small>Today</small><span className="mn-livebadge"><span className="mn-dot" aria-hidden="true" /> Live</span></span>
                   <span className="mn-line-s"><small>Next week</small><Badge tone={next.tone}>{next.label}</Badge></span>
@@ -123,7 +130,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
               );
             })}
           </div>
-          {adding && <MenusSetup key="new" example={example} chefFirst={week.chefFirst} canEdit={canEdit} todayIso={week.live.date} onClose={() => setAdding(false)} />}
+          {adding && !noSetup && <MenusSetup key="new" example={example} chefFirst={week.chefFirst} canEdit={canEdit} todayIso={week.live.date} onClose={() => setAdding(false)} />}
         </div>
       </section>
 
@@ -161,6 +168,7 @@ export function MenusDesk({ week, dining, room, start, canEdit, isApprover, requ
           startOut={start === "out" && i === vi}
           startAt={i === vi && start === "requests" ? "requests" : undefined}
           onImport={(k) => setImporting(k)}
+          alpha={{ noImport, noSetup, noCycle, noTemplates }}
         />
       ))}
 
@@ -192,10 +200,14 @@ type SetLeft = (f: (l: Record<string, number>) => Record<string, number>) => voi
 type Hol = HolidayMenu & { back?: boolean; replaces?: string };
 
 /** Everything on the Menus page for one restaurant, with its own menu, answers, swaps, requests and special menus. */
-function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, homeHref, onLeft, register, startOut, startAt, onImport }: {
+function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, homeHref, onLeft, register, startOut, startAt, onImport, alpha }: {
   hidden: boolean; week: MenuBoard; v: BoardVenue; dining: Dining; canEdit: boolean; isApprover: boolean; me: string; diningHref: string; homeHref: string; onLeft: SetLeft;
   register: Register; startOut?: boolean; startAt?: Signal; onImport: (k: SampleKey | "open") => void;
+  /** What alpha leaves out (see MenusDesk). */
+  alpha: { noImport: boolean; noSetup: boolean; noCycle: boolean; noTemplates: boolean };
 }) {
+  // Dining requests by text, and the guests booked from the website, wait for beta.
+  const noRequests = useHidden("staff.menus.diningRequests");
   const k = v.venue.key;
   const todayIso = week.live.date;
   const weeks = useMemo(() => weeksFor(week, k), [week, k]);
@@ -323,11 +335,11 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
         <div className="sx-card-body">
           <div className="mn-room-id">
             <h2><Icon name={v.bar ? "coffee" : "fork"} /> {v.venue.name}</h2>
-            <Badge tone={v.template === "cycle" ? "info" : v.template === "daily" ? "accent" : "neutral"}>{templateName(v.template)}{v.template === "standing" && v.slots?.length ? " + daily special" : ""}</Badge>
+            {!alpha.noTemplates && <Badge tone={v.template === "cycle" ? "info" : v.template === "daily" ? "accent" : "neutral"}>{templateName(v.template)}{v.template === "standing" && v.slots?.length ? " + daily special" : ""}</Badge>}
           </div>
           <p className="mn-room-l">{v.line}</p>
           <p className="mn-room-c"><Icon name="check" /> {v.carry}</p>
-          {v.cycle && (
+          {v.cycle && !alpha.noCycle && (
             <p className="mn-room-c"><Icon name="calendar" /> {v.cycle.season} cycle ends {v.cycle.endsLabel}. <b>{v.cycle.nextSeason} cycle due by {v.cycle.dueLabel}</b>: Kinlight reminds {week.chefFirst} on {v.cycle.reminders.join(" and ")}.</p>
           )}
           <MealTimes name={v.venue.name} periods={meals} canEdit={canEdit} onChange={setMeals} />
@@ -344,14 +356,14 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
                 {canEdit && <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" onClick={() => setHourDraft(hours)} aria-label={`Change ${v.venue.name} hours`}><Icon name="edit" /> Hours</button>}
               </span>
             )}
-            <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" aria-expanded={setup} onClick={() => setSetup((s) => !s)}>How it’s set up</button>
+            {!alpha.noSetup && <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" aria-expanded={setup} onClick={() => setSetup((s) => !s)}>How it’s set up</button>}
           </div>
-          {setup && <MenusSetup key={k} sample={v} chefFirst={week.chefFirst} canEdit={canEdit} todayIso={todayIso} onClose={() => setSetup(false)} />}
+          {setup && !alpha.noSetup && <MenusSetup key={k} sample={v} chefFirst={week.chefFirst} canEdit={canEdit} todayIso={todayIso} onClose={() => setSetup(false)} />}
         </div>
       </section>
 
       {/* ------------------------------------------------------------ live now, and "we're out of something" */}
-      <LiveToday week={live} times={mealLine} canEdit={canEdit} me={me} diningHref={diningHref} homeHref={homeHref} booked={dining.bookedNow[k]} onMenus={onMenus} startOut={startOut}
+      <LiveToday week={live} times={mealLine} canEdit={canEdit} me={me} diningHref={diningHref} homeHref={homeHref} booked={noRequests ? undefined : dining.bookedNow[k]} onMenus={onMenus} startOut={startOut}
         onLog={(e) => setTodaySubs((x) => (e ? [e, ...x] : x.slice(1)))} />
 
       {/* ------------------------------------------------------------ the menu, the way this kitchen plans it */}
@@ -363,7 +375,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
           </div>
           <span className="pt-act" style={{ margin: 0 }}>
             <button type="button" className="sx-btn sx-btn-sm" aria-expanded={preview} onClick={() => setPreview((p) => !p)}><Icon name="eye" /> Preview as…</button>
-            {canEdit && <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" onClick={() => onImport(v.template === "cycle" ? "juniper" : v.template === "daily" ? "perch" : "millpond")}><Icon name="upload" /> Bring in</button>}
+            {canEdit && !alpha.noImport && <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" onClick={() => onImport(v.template === "cycle" ? "juniper" : v.template === "daily" ? "perch" : "millpond")}><Icon name="upload" /> Bring in</button>}
             {!canEdit && <Badge>View only</Badge>}
           </span>
         </header>
@@ -468,7 +480,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
                 <li><b>Records:</b> a dated copy of what was served, kept 30 days.</li>
               </ul>
             </Auto>
-            {canEdit && (
+            {canEdit && !alpha.noImport && (
               <label className="sx-btn sx-btn-sm sx-btn-quiet mn-oneoff">
                 <Icon name="upload" /> Upload a one-off menu for these days
                 <input type="file" accept=".pdf,.doc,.docx,image/*" className="vh" onChange={onOneOff} />
@@ -479,7 +491,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
       </section>
 
       {/* ------------------------------------------------------------ dining requests by text */}
-      {(requests.length > 0 || reqMeals.length > 0) && (
+      {!noRequests && (requests.length > 0 || reqMeals.length > 0) && (
         <DiningRequests requests={requests} meals={reqMeals} holiday={dining.holiday.venue === k ? dining.holiday : undefined} rules={dining.rules} venueName={v.venue.name} canAct={canEdit} chefFirst={week.chefFirst} />
       )}
 
@@ -492,7 +504,7 @@ function Room({ hidden, week, v, dining, canEdit, isApprover, me, diningHref, ho
           </div>
           {canEdit && !adding && (
             <span className="pt-act" style={{ margin: 0 }}>
-              <button type="button" className="sx-btn sx-btn-sm" onClick={() => onImport("thanksgiving")}><Icon name="upload" /> Import one</button>
+              {!alpha.noImport && <button type="button" className="sx-btn sx-btn-sm" onClick={() => onImport("thanksgiving")}><Icon name="upload" /> Import one</button>}
               <button type="button" className="sx-btn sx-btn-sm sx-btn-quiet" onClick={() => setAdding(true)}><Icon name="plus" /> Build one</button>
             </span>
           )}

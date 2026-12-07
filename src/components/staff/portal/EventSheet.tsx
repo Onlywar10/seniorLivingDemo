@@ -21,6 +21,7 @@ import { Attendance } from "./Attendance";
 import { Drawer } from "./Drawer";
 import { EventPhotos } from "./EventPhotos";
 import { Help } from "./Help";
+import { useHidden } from "../../demo/DemoMode";
 
 const webShows: Record<EventKind, string> = {
   public: "Everything: name, day, time, place and description, with a sign-up form. Each sign-up is a lead for sales.",
@@ -66,6 +67,16 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
   const [files, setFiles] = useState<Material[]>([]);
   const { site } = useStaffCommunity();
   const leaders = useLeaders();
+  // Alpha (demo control), from src/data/alphaScope.ts: no family requests or RSVPs, seats and waitlists, personal
+  // invites or room clashes, one plain staff-only notes field, and no photo tags.
+  const noSeatAsks = useHidden("staff.calendar.requests");
+  const noRsvps = useHidden("staff.calendar.familyRsvps");
+  const noRequests = noSeatAsks || noRsvps;
+  const noSeats = useHidden("staff.calendar.seats");
+  const noInvites = useHidden("staff.calendar.invites");
+  const noClash = useHidden("staff.calendar.roomClash");
+  const oneNote = useHidden("staff.calendar.leaderMaterials");
+  const noTags = useHidden("staff.calendar.planning");
   const setLeader = useSetLeader();
   const d = fromIso(e.date);
   const [taking, setTaking] = useState(attendFocus);
@@ -135,7 +146,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
       : `Invite sent to ${first(name)}${care && care !== meFirst ? `. ${care}, who looks after ${first(name)}, can see it` : ""}: “${inviteText(name)}”`);
   };
   const addNote = () => {
-    const withFiles = noteKind === "materials" ? files : [];
+    const withFiles = noteKind === "materials" && !oneNote ? files : [];
     if (!note.trim() && !withFiles.length) return;
     onChange({ ...e, notes: [...(e.notes ?? []), { id: `${e.id}-mine-${(e.notes ?? []).length}`, by: me, when: "Just now", kind: noteKind, text: note.trim() || (withFiles.length === 1 ? withFiles[0].name : `${withFiles.length} files to print`), files: withFiles.length ? withFiles : undefined }] });
     setNote("");
@@ -203,7 +214,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
     <section className="pt-ev-sec" id="pc-photos" key="photos">
       <h3>Photos {e.wanted ? <small className="sx-hint">{photos.length ? `${photos.length} added` : "Wanted, none yet"}</small> : null}</h3>
       {phase === "before" ? (
-        <p className="sx-hint pc-oneline"><Icon name="image" /> Add photos once it starts{e.wanted ? ": photos wanted" : ""}. Tags are suggested from who checks in.</p>
+        <p className="sx-hint pc-oneline"><Icon name="image" /> Add photos once it starts{e.wanted ? ": photos wanted" : ""}.{noTags ? "" : " Tags are suggested from who checks in."}</p>
       ) : (
         <>
           {photos.length > 0 && (
@@ -230,7 +241,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
     </section>
   );
 
-  const requestsSec = !readOnly && reqs.length > 0 && (
+  const requestsSec = !readOnly && !noRequests && reqs.length > 0 && (
     <section className="pt-ev-sec" key="reqs">
       <h3>Family requests <Help label="How requests work"><p>This event: <b>{familyOkLabel[familyOkOf(e)]}</b>. A family member can ask by text, on the family page or by calling the front desk; the resident is always asked first, on their action page or by text. Staff are asked to check in person only if the resident hasn’t answered within a week of the event.</p><p>Family asks → the resident says yes → staff approve (if the event needs it) → the family is told. A full event puts them on the waitlist instead, and confirms if a seat opens.</p><p>Lantern residents aren’t texted: ask in person.</p></Help></h3>
       <ul className="pt-reqs">
@@ -272,30 +283,30 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
 
   const comingSec = !readOnly && (
     <section className="pt-ev-sec" key="coming">
-      <h3>Who’s coming <Help label="Who’s on this list"><p><b>{e.cap ? "Booked" : "Said yes"}:</b> {e.cap ? "has a seat" : "said YES to their invite, signed up at the desk, or comes every week"}. <b>Invited:</b> asked, no answer yet. Below them, residents whose interests match who haven’t been invited: “Invite” texts them, and a YES {e.cap ? "books a seat" : "adds them"}.</p>{e.lantern && <p>Lantern residents aren’t texted: invite them in person and mark it here.</p>}</Help></h3>
+      <h3>Who’s coming {noInvites ? <Help label="Who’s on this list"><p>Residents who signed up on their week page, at the desk, or come every week.</p></Help> : <Help label="Who’s on this list"><p><b>{e.cap ? "Booked" : "Said yes"}:</b> {e.cap ? "has a seat" : "said YES to their invite, signed up at the desk, or comes every week"}. <b>Invited:</b> asked, no answer yet. Below them, residents whose interests match who haven’t been invited: “Invite” texts them, and a YES {e.cap ? "books a seat" : "adds them"}.</p>{e.lantern && <p>Lantern residents aren’t texted: invite them in person and mark it here.</p>}</Help>}</h3>
       <p className="pc-counts">
-        <span><b>{invitedN}</b> invited</span>
-        <span><b>{saidYes}</b> {e.cap ? "booked" : "said yes"}</span>
-        {e.waiting && e.waiting.length > 0 && <span><b>{e.waiting.length}</b> waiting</span>}
+        {!noInvites && <span><b>{invitedN}</b> invited</span>}
+        <span><b>{saidYes}</b> {noSeats ? "signed up" : e.cap ? "booked" : "said yes"}</span>
+        {!noSeats && e.waiting && e.waiting.length > 0 && <span><b>{e.waiting.length}</b> waiting</span>}
         {cameN !== undefined && <span><b>{cameN}</b> came</span>}
-        {e.cap !== undefined && <span className="sx-hint">{e.cap} seats · {left ? `${left} left` : "full"}</span>}
+        {!noSeats && e.cap !== undefined && <span className="sx-hint">{e.cap} seats · {left ? `${left} left` : "full"}</span>}
       </p>
       <ul className="pc-people">
         {signed.map((x) => (
-          <li key={x.name} className="signed"><span><ResidentLink name={x.name} /><small>{x.why}</small></span><span className="pc-ppl-s"><Icon name="check" /> {e.cap ? "Booked" : "Said yes"}</span></li>
+          <li key={x.name} className="signed"><span><ResidentLink name={x.name} /><small>{x.why}</small></span><span className="pc-ppl-s"><Icon name="check" /> {noSeats ? "Signed up" : e.cap ? "Booked" : "Said yes"}</span></li>
         ))}
-        {interested.filter((x) => x.status === "invited").map((x) => (
+        {!noInvites && interested.filter((x) => x.status === "invited").map((x) => (
           <li key={x.name}><span><ResidentLink name={x.name} /><small>{x.why}</small></span><span className="pc-ppl-s invited"><Icon name="sms" /> Invited</span></li>
         ))}
-        {!past && !e.cancelled && interested.filter((x) => x.status !== "invited").map((x) => (
+        {!noInvites && !past && !e.cancelled && interested.filter((x) => x.status !== "invited").map((x) => (
           <li key={x.name} className="maybe">
             <span><ResidentLink name={x.name} /><small>{x.why}{careOf?.[x.name] ? ` · ${careOf[x.name] === first(me) ? "your resident" : `${careOf[x.name]}’s resident`}` : ""}</small></span>
             <button type="button" className="sx-btn sx-btn-sm" onClick={() => invite(x.name)} title={e.lantern ? "Invite in person" : inviteText(x.name)}><Icon name="plus" /> Invite</button>
           </li>
         ))}
       </ul>
-      {e.invites && !e.lantern && <p className="sx-hint pc-inv-note">Personal invites went to {e.invites.invited} residents who like {e.invites.interests.join(", ").toLowerCase()} · {e.invites.sentAt}. <q>{e.invites.text}</q></p>}
-      {!past && !e.cancelled && (
+      {!noInvites && e.invites && !e.lantern && <p className="sx-hint pc-inv-note">Personal invites went to {e.invites.invited} residents who like {e.invites.interests.join(", ").toLowerCase()} · {e.invites.sentAt}. <q>{e.invites.text}</q></p>}
+      {!noInvites && !past && !e.cancelled && (
         <div className="pt-desk pc-invite-other">
           <label>
             <span className="sx-lbl">Invite someone else{e.lantern ? " (Lantern residents)" : ""}</span>
@@ -307,7 +318,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
           </ul>
         </div>
       )}
-      {e.waiting && e.waiting.length > 0 && (
+      {!noSeats && e.waiting && e.waiting.length > 0 && (
         <>
           <h4>Waiting for a seat <Help label="How waiting works"><p>If a seat opens, the next person gets a text, in this order.</p></Help></h4>
           <ol className="pt-booked">{e.waiting.map((n, i) => <li key={n + i}><span>{i + 1}. <ResidentLink name={n} bold={false} /></span><small>{i === 0 ? "Next" : "Waiting"}</small></li>)}</ol>
@@ -318,14 +329,14 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
 
   const notesSec = !readOnly && (
     <section className="pt-ev-sec" key="notes">
-      <h3>Notes <span className="po-tag">Only staff</span> <Help label="About notes"><p>For you and whoever leads it: what to bring, how to set up, and anything about the people coming. Never published, sent or shown to families.</p></Help></h3>
+      <h3>Notes <span className="po-tag">Only staff</span> <Help label="About notes"><p>{oneNote ? "For you and whoever leads it." : "For you and whoever leads it: what to bring, how to set up, and anything about the people coming."} Never published, sent or shown to families.</p></Help></h3>
       {(e.notes ?? []).length ? (
         <ul className="pc-notes">
           {(e.notes ?? []).map((n) => (
             <li key={n.id} className={`k-${n.kind}`}>
-              <span className="pc-note-k">{noteLabel[n.kind]}</span>
+              {!oneNote && <span className="pc-note-k">{noteLabel[n.kind]}</span>}
               <p>{n.text}</p>
-              {n.files && n.files.length > 0 && (
+              {!oneNote && n.files && n.files.length > 0 && (
                 <ul className="pc-files">
                   {n.files.map((f) => <li key={f.url}><FileCard f={f} /></li>)}
                 </ul>
@@ -336,10 +347,10 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
         </ul>
       ) : <p className="sx-hint">No notes yet.</p>}
       <form className="pc-note-add sx-form" onSubmit={(ev) => { ev.preventDefault(); addNote(); }}>
-        <div className="sx-chips" role="group" aria-label="Kind of note">
+        {!oneNote && <div className="sx-chips" role="group" aria-label="Kind of note">
           {(["materials", "setup", "people"] as const).map((k) => <button key={k} type="button" aria-pressed={noteKind === k} onClick={() => setNoteKind(k)}>{noteLabel[k]}</button>)}
-        </div>
-        {noteKind === "materials" && (
+        </div>}
+        {!oneNote && noteKind === "materials" && (
           <div className="pc-attach">
             <label className="sx-btn sx-btn-sm">
               <input type="file" multiple accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt,application/pdf,image/*" onChange={(ev) => {
@@ -354,7 +365,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
             ))}
           </div>
         )}
-        <label><span className="vh">New note</span><textarea rows={2} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder={noteKind === "materials" ? "Bring the large-print song sheets" : noteKind === "setup" ? "Chairs in a half circle by the window" : "Walter wants to sit near the front"} /></label>
+        <label><span className="vh">New note</span><textarea rows={2} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder={oneNote ? "Anything whoever leads it should know" : noteKind === "materials" ? "Bring the large-print song sheets" : noteKind === "setup" ? "Chairs in a half circle by the window" : "Walter wants to sit near the front"} /></label>
         <div className="pt-act"><button type="submit" className="sx-btn sx-btn-sm sx-btn-primary" disabled={!note.trim() && !(noteKind === "materials" && files.length)}><Icon name="plus" /> Add note</button></div>
       </form>
     </section>
@@ -369,10 +380,10 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
         <div><dt>When</dt><dd>{dayName(d)}, {monthName(d).slice(0, 3)} {d.getUTCDate()} · {fmtRange(e.start, e.end)}</dd></div>
         <div><dt>Repeats</dt><dd>{e.rule ?? "One-off"}</dd></div>
         <div><dt>Category</dt><dd>{category}</dd></div>
-        <div><dt>Seats</dt><dd>{e.cap ? `${e.cap} (${left ? `${left} left` : "full"})` : "No limit"}</dd></div>
+        {!noSeats && <div><dt>Seats</dt><dd>{e.cap ? `${e.cap} (${left ? `${left} left` : "full"})` : "No limit"}</dd></div>}
         <div><dt>Price</dt><dd>{e.cost ?? "Free"}</dd></div>
         <div><dt>Led by</dt><dd>{lead ?? "Not set"}</dd></div>
-        <div><dt>Interests</dt><dd>{(e.interests ?? e.invites?.interests ?? []).join(", ") || "None"}</dd></div>
+        {!noInvites && <div><dt>Interests</dt><dd>{(e.interests ?? e.invites?.interests ?? []).join(", ") || "None"}</dd></div>}
         <div><dt>Photos wanted</dt><dd>{e.wanted ? "Yes" : "No"}</dd></div>
       </dl>
       {e.desc && <p className="pc-desc">{e.desc}</p>}
@@ -390,7 +401,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
             <div className="pv-flyer-t">
               <b>{e.title.replace(/^Bus Trip: /, "")}</b>
               <span>{e.rule ?? `${dayName(d)}, ${monthName(d)} ${d.getUTCDate()}`} · {fmtTime(e.start)}</span>
-              <small>{e.kind === "public" ? `Everyone welcome · ${brand.domain}` : e.cap ? "Sign up at the front desk" : e.room}</small>
+              <small>{e.kind === "public" ? `Everyone welcome · ${brand.domain}` : e.cap && !noSeats ? "Sign up at the front desk" : e.room}</small>
             </div>
             <div className="pv-flyer-foot">Questions? {brand.phone}</div>
           </div>
@@ -434,7 +445,7 @@ export function EventSheet({ e, residents, staff, me, todayIso, readOnly = false
         </p>
       </div>
 
-      {e.clash && <div className="sx-callout"><Icon name="alert" /><p>Also in {e.room} at {fmtTime(e.start)}: <b>{e.clash}</b>. <a className="sx-link" href={`/staff/calendar?clash=${encodeURIComponent(e.id)}&date=${e.date}`}>Review</a></p></div>}
+      {e.clash && !noClash && <div className="sx-callout"><Icon name="alert" /><p>Also in {e.room} at {fmtTime(e.start)}: <b>{e.clash}</b>. <a className="sx-link" href={`/staff/calendar?clash=${encodeURIComponent(e.id)}&date=${e.date}`}>Review</a></p></div>}
       {told && <div className={`pc-told${e.cancelled ? " cancel" : ""}`} role="status"><b>{e.cancelled ? "Cancelled" : "Changed"}</b><span>{told}</span></div>}
 
       {!readOnly && editing && !past && (

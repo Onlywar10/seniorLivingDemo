@@ -20,6 +20,7 @@ import { Help } from "./Help";
 import { NewEvent, type EventPrefill, type SavedEvent } from "./NewEvent";
 import { calToPool } from "@/data/staff/pool";
 import { seatInfo } from "./seats";
+import { useHidden } from "../../demo/DemoMode";
 
 export type { Booking, CalEvent, ReqRow } from "@/data/staff/calEvents";
 
@@ -47,12 +48,18 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
   const phone = useSyncExternalStore(subPhone, isPhone, () => false);
   const now = useSyncExternalStore(subMinute, nowMinutes, () => -1);
   const leaders = useLeaders();
+  // Alpha (demo control): no room clashes, seats, family requests, Lantern view or Ideas panel (src/data/alphaScope.ts).
+  const noClash = useHidden("staff.calendar.roomClash");
+  const noSeats = useHidden("staff.calendar.seats");
+  const noRequests = useHidden("staff.calendar.requests");
+  const noLantern = useHidden("staff.calendar.lanternView");
+  const noIdeas = useHidden("staff.calendar.ideas");
   const [chosen, setView] = useState<View | null>(null);
   const view: View = chosen ?? (phone ? "day" : "week");
   // The Ideas panel sits beside the calendar, so an idea can be dragged onto a day.
-  const [ideasOpen, setIdeasOpen] = useState(!!(focus?.plan && plan && !readOnly));
+  const [ideasOpen, setIdeasOpen] = useState(!!(focus?.plan && plan && !readOnly && !noIdeas));
   const [dragIdea, setDragIdea] = useState<{ prefill: EventPrefill; idea?: IdeaPrefill } | null>(null);
-  const [clashOf, setClashOf] = useState<CalEvent | null>(focus?.clash ? initial.find((e) => e.id === focus.clash && (!focus.date || e.date === focus.date) && !!e.clash) ?? null : null);
+  const [clashOf, setClashOf] = useState<CalEvent | null>(focus?.clash && !noClash ? initial.find((e) => e.id === focus.clash && (!focus.date || e.date === focus.date) && !!e.clash) ?? null : null);
   const [drag, setDrag] = useState<CalEvent | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [move, setMove] = useState<Move | null>(null);
@@ -75,7 +82,7 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
   const ended = (e: CalEvent) => e.date < todayIso || (e.date === todayIso && now >= 0 && (e.end ?? e.start + 60) <= now);
   const needsAttendance = (e: CalEvent) => ended(e) && !e.came && !e.cancelled && e.date >= iso(addDays(fromIso(todayIso), -7)) && e.cat !== "movies" && e.cat !== "faith";
   const show = (e: CalEvent) => (filter === "mine" ? leaderOf(e, leaders) === me : filter === "attendance" ? needsAttendance(e) : filter === "lantern" ? e.lantern : filter === "seats" ? !!e.cap : filter === "open" ? e.kind !== "resident" : filter === "conflicts" ? !!e.clash : true);
-  const clashes = events.filter((e) => e.clash && e.date >= todayIso && !e.cancelled);
+  const clashes = noClash ? [] : events.filter((e) => e.clash && e.date >= todayIso && !e.cancelled);
   const firstD = fromIso(days[0]), lastD = fromIso(days[6]), dd = fromIso(dayIso);
   const range = view === "week" ? `${monthName(firstD).slice(0, 3)} ${firstD.getUTCDate()} – ${monthName(lastD).slice(0, 3)} ${lastD.getUTCDate()}` : view === "day" ? `${dayName(dd)}, ${monthName(dd).slice(0, 3)} ${dd.getUTCDate()}` : monthName(fromIso(todayIso));
   const update = (e: CalEvent) => {
@@ -127,7 +134,7 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
     return (
       <button
         type="button"
-        className={`ced-ev ${e.clash ? "conflict" : ""} ${e.isNew ? "new" : ""}${drag === e ? " dragging" : ""}`}
+        className={`ced-ev ${e.clash && !noClash ? "conflict" : ""} ${e.isNew ? "new" : ""}${drag === e ? " dragging" : ""}`}
         style={{ borderLeftColor: e.color, opacity: e.cancelled ? 0.55 : undefined }}
         onClick={() => openEvent(e)}
         draggable={!readOnly && !e.cancelled && e.date >= todayIso}
@@ -137,7 +144,7 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
       >
         <span className="t">
           {fmtTime(e.start)}
-          {e.rule ? <span title={e.rule}><XIcon name="repeat" /><span className="vh"> {e.rule}</span></span> : e.clash ? <Icon name="alert" /> : null}
+          {e.rule ? <span title={e.rule}><XIcon name="repeat" /><span className="vh"> {e.rule}</span></span> : e.clash && !noClash ? <Icon name="alert" /> : null}
           {needPhotos && <span className="pc-want" title="Photos wanted"><Icon name="image" /><span className="vh"> Photos wanted</span></span>}
         </span>
         {e.cancelled ? <s>{e.title}</s> : e.title}
@@ -146,8 +153,8 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
         {e.idea && <span className="ced-kind idea">Your idea</span>}
         {e.approval && <span className="pc-new">Approval needed</span>}
         {e.cancelled && <span className="pc-new">Cancelled</span>}
-        {!e.cancelled && <span className={`cap${full ? " full" : ""}${e.cap ? "" : " open"}`} title={seatInfo(e).text}>{seatInfo(e).short}</span>}
-        {!readOnly && waiting > 0 && <span className="cap pt-ced-wait">{waiting} to approve</span>}
+        {!e.cancelled && !noSeats && <span className={`cap${full ? " full" : ""}${e.cap ? "" : " open"}`} title={seatInfo(e).text}>{seatInfo(e).short}</span>}
+        {!readOnly && !noRequests && waiting > 0 && <span className="cap pt-ced-wait">{waiting} to approve</span>}
       </button>
     );
   };
@@ -198,11 +205,11 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
         </div>
         <div>
           <div className="sx-chips" role="group" aria-label="Show">
-            {([["all", "All"], ...(readOnly ? [] : [["mine", "Mine"], ["attendance", `Needs attendance${events.filter(needsAttendance).length ? ` · ${events.filter(needsAttendance).length}` : ""}`]]), ["lantern", "Lantern"], ["seats", "Limited seats"], ["open", "Family & public"], ["conflicts", "Room clashes"]] as [Filter, string][]).map(([k, l]) => (
+            {([["all", "All"], ...(readOnly ? [] : [["mine", "Mine"], ["attendance", `Needs attendance${events.filter(needsAttendance).length ? ` · ${events.filter(needsAttendance).length}` : ""}`]]), ...(noLantern ? [] : [["lantern", "Lantern"]]), ...(noSeats ? [] : [["seats", "Limited seats"]]), ["open", "Family & public"], ...(noClash ? [] : [["conflicts", "Room clashes"]])] as [Filter, string][]).map(([k, l]) => (
               <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
             ))}
           </div>
-          {plan && !readOnly && <button type="button" className="sx-btn" aria-pressed={ideasOpen} onClick={() => setIdeasOpen((o) => !o)}><Icon name="spark" /> Ideas</button>}
+          {plan && !readOnly && !noIdeas && <button type="button" className="sx-btn" aria-pressed={ideasOpen} onClick={() => setIdeasOpen((o) => !o)}><Icon name="spark" /> Ideas</button>}
           {!readOnly && setup && (
             <button type="button" className="sx-btn sx-btn-primary" onClick={() => add(view === "day" ? dayIso : days.includes(todayIso) ? todayIso : days[1])}>
               <Icon name="plus" /> Add event
@@ -223,7 +230,7 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
         </div>
       )}
 
-      <div className={`pc-main${ideasOpen && plan && !readOnly ? " with-ideas" : ""}`}>
+      <div className={`pc-main${ideasOpen && plan && !readOnly && !noIdeas ? " with-ideas" : ""}`}>
       <div className="pc-views">
       {view === "week" && (
         <div className="ced">
@@ -288,7 +295,7 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
       )}
 
       </div>
-      {ideasOpen && plan && !readOnly && (
+      {ideasOpen && plan && !readOnly && !noIdeas && (
         <aside className="pc-ideas" aria-label="Ideas">
           <header><h2>Ideas</h2><small>Tap to add, or drag onto a day</small><button type="button" className="sx-x" aria-label="Close ideas" onClick={() => setIdeasOpen(false)}><Icon name="x" /></button></header>
           <Plan plan={plan} onTemplate={fromTemplate} onIdea={(i) => add(tomorrow, { idea: i, prefill: {} })}
@@ -304,7 +311,7 @@ export function CalendarBoard({ events: initial, weekStarts, todayIso, residents
           {!readOnly && <span><Icon name="image" /> Photos wanted</span>}
           {!readOnly && view === "week" && <span className="pc-drag-hint">Drag an event to another day to move it</span>}
           <Help label="What the website shows">
-            <p>Seats, waitlists and meeting points are for staff only; the website never shows them.</p>
+            {!noSeats && <p>Seats, waitlists and meeting points are for staff only; the website never shows them.</p>}
             <p>Changes here update the website calendar, the newsletter and the printed calendar.</p>
           </Help>
         </div>

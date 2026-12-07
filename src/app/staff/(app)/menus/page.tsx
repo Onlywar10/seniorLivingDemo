@@ -10,6 +10,7 @@ import { viewer } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import { siteHref } from "@/data/staff/shared";
 import "@/app/staff/menus.css";
+import { betaOnlyRoute } from "@/lib/demoMode";
 
 export const metadata: Metadata = { title: "Menus" };
 
@@ -23,6 +24,11 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
   const { room, start } = await searchParams;
   const dining = diningRequests(s.slug);
   const requestsOnly = access === "dining-requests";
+  // Alpha (demo control): the front desk only ever saw dining requests here, and those wait for beta.
+  if (requestsOnly) {
+    const gate = await betaOnlyRoute("staff.menus.diningRequests");
+    if (gate) return gate;
+  }
   const me = viewer(s.slug, as);
   const canEdit = access === "full" && (as === "kitchen" || as === "manager");
   return (

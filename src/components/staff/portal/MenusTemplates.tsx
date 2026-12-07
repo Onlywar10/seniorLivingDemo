@@ -10,6 +10,7 @@ import { say } from "../store";
 import { Badge } from "../ui";
 import { Help } from "./Help";
 import { CycleCalendar, DishFields, type CycleValue } from "./MenusCalendar";
+import { useHidden } from "../../demo/DemoMode";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const spell = (tags?: Tag[]) => (tags ?? []).map((t) => tagLabels[t]).join(" · ");
@@ -29,9 +30,11 @@ export interface MenuStore {
 
 export function RestaurantView({ v, meals, todayIso, canEdit, me, chefFirst, held, holidays, store }: { v: BoardVenue; meals: MealPeriod[]; todayIso: string; canEdit: boolean; me: string; chefFirst: string; held: Record<string, string>; holidays: Record<string, string>; store: MenuStore }) {
   const [part, setPart] = useState<"rotation" | "standing" | "lantern" | "daily">(v.template === "cycle" ? "rotation" : v.template === "daily" ? "daily" : "standing");
+  // Alpha (demo control): no cycle menus as such (staff.menus.cycle); the rotation is simply the weekly menu.
+  const noCycle = useHidden("staff.menus.cycle");
   const parts: { key: typeof part; label: string }[] =
     v.template === "cycle"
-      ? [{ key: "rotation", label: "The rotation" }, { key: "standing", label: "Always available" }, ...(v.lantern ? [{ key: "lantern" as const, label: "Lantern version" }] : [])]
+      ? [{ key: "rotation", label: noCycle ? "Weekly menu" : "The rotation" }, { key: "standing", label: "Always available" }, ...(v.lantern ? [{ key: "lantern" as const, label: "Lantern version" }] : [])]
       : v.template === "standing"
         ? [{ key: "standing", label: "Always available" }, ...(v.slots?.length ? [{ key: "daily" as const, label: "Chef’s specials" }] : [])]
         : [{ key: "daily", label: "Today’s board" }, { key: "standing", label: "Always available" }];
@@ -41,7 +44,7 @@ export function RestaurantView({ v, meals, todayIso, canEdit, me, chefFirst, hel
       <div className="sx-chips" role="group" aria-label={`${v.venue.name}: what to show`}>
         {parts.map((p) => <button key={p.key} type="button" aria-pressed={part === p.key} onClick={() => setPart(p.key)}>{p.label}</button>)}
       </div>
-      {v.cycle && <div hidden={part !== "rotation"}><Rotation v={v} meals={meals} todayIso={todayIso} canEdit={canEdit} chefFirst={chefFirst} holidays={holidays} store={store} /></div>}
+      {v.cycle && <div hidden={part !== "rotation"}><Rotation noCycle={noCycle} v={v} meals={meals} todayIso={todayIso} canEdit={canEdit} chefFirst={chefFirst} holidays={holidays} store={store} /></div>}
       <div hidden={part !== "standing"}><Standing v={v} periods={meals} canEdit={canEdit} held={held} value={store.standing} onValue={store.setStanding} /></div>
       {v.cycle && part === "lantern" && <Lantern v={v} todayIso={todayIso} days={store.cycle.days} meals={meals} />}
       {v.slots?.length ? <div hidden={part !== "daily"}><Daily v={v} todayIso={todayIso} canEdit={canEdit} me={me} value={store.daily} onValue={store.setDaily} /></div> : null}
@@ -51,7 +54,7 @@ export function RestaurantView({ v, meals, todayIso, canEdit, me, chefFirst, hel
 
 /* ------------------------------------------------------------ cycle: the weeks as calendar cards */
 
-function Rotation({ v, meals, todayIso, canEdit, chefFirst, holidays, store }: { v: BoardVenue; meals: MealPeriod[]; todayIso: string; canEdit: boolean; chefFirst: string; holidays: Record<string, string>; store: MenuStore }) {
+function Rotation({ noCycle, v, meals, todayIso, canEdit, chefFirst, holidays, store }: { noCycle: boolean; v: BoardVenue; meals: MealPeriod[]; todayIso: string; canEdit: boolean; chefFirst: string; holidays: Record<string, string>; store: MenuStore }) {
   const cy = v.cycle!;
   const [next, setNext] = useState<"due" | "reading" | "in">("due");
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -62,7 +65,7 @@ function Rotation({ v, meals, todayIso, canEdit, chefFirst, holidays, store }: {
   };
   return (
     <>
-      <div className="mn-season">
+      {!noCycle && <div className="mn-season">
         <p><b>{cy.season} cycle</b> · {cy.startsLabel} to {cy.endsLabel} · {cy.weeks > 1 ? `${cy.weeks} weeks long, then it starts again · this week is cycle week ${cy.now + 1}` : "the same menu every week"}</p>
         {next === "in" ? (
           <p className="mn-ok"><Icon name="check" /> {cy.nextSeason} cycle is in. It starts after {cy.endsLabel}.</p>
@@ -78,7 +81,7 @@ function Rotation({ v, meals, todayIso, canEdit, chefFirst, holidays, store }: {
             )}
           </div>
         )}
-      </div>
+      </div>}
       <CycleCalendar
         cycle={cy}
         periods={meals}

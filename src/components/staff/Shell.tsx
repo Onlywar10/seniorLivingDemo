@@ -67,7 +67,10 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
   // In alpha (the demo control), sections the alpha doesn't ship leave the menu, and search stops finding their pages.
   const { alpha } = useDemoMode();
   const noEditor = useHidden("staff.website.editor");
-  const sections = alpha ? sectionsFor[me.as].filter((s) => !alphaSectionHidden(s)) : sectionsFor[me.as];
+  const noReplies = useHidden("staff.messages.familyReplies");
+  // Today's number counts the role dashboards' "Needs you" queue, which alpha replaces with the This week list.
+  const noQueue = useHidden("staff.today.roleDashboards");
+  const sections = alpha ? sectionsFor[me.as].filter((s) => !alphaSectionHidden(s, accessOf(me.as, s))) : sectionsFor[me.as];
   const findable = alpha ? found.filter((f) => !hiddenInAlpha(f.href) && !(noEditor && f.k === "page")) : found;
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState(false);
@@ -117,7 +120,7 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
                     <span>{info[s].label}</span>
                     {accessLabel[accessOf(me.as, s) ?? "full"] && <small className="pt-nav-part">{accessLabel[accessOf(me.as, s) ?? "full"]}</small>}
                   </span>
-                  {s === "messages" && replies > 0 && (
+                  {s === "messages" && replies > 0 && !noReplies && (
                     <span className="sx-nav-badge">
                       {replies}
                       <span className="vh"> to reply to</span>
@@ -129,7 +132,7 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
                       <span className="vh"> {problems === 1 ? "problem" : "problems"} to look at</span>
                     </span>
                   )}
-                  {s === "today" && waiting > 0 && (
+                  {s === "today" && waiting > 0 && !noQueue && (
                     <span className="sx-nav-badge">
                       {waiting}
                       <span className="vh"> waiting for you</span>
@@ -217,7 +220,7 @@ export function Shell({ children, me, people, queue = [], replies = 0, found = [
           <Link key={s} href={info[s].href} aria-current={on(s) ? "page" : undefined}>
             {ico(s)}
             <span>{info[s].label}</span>
-            {s === "today" && waiting > 0 && <i aria-label={`${waiting} waiting for you`}>{waiting}</i>}
+            {s === "today" && waiting > 0 && !noQueue && <i aria-label={`${waiting} waiting for you`}>{waiting}</i>}
           </Link>
         ))}
         <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="sx-nav">

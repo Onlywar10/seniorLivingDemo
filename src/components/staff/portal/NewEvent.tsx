@@ -31,6 +31,7 @@ import { EventPreview, type Draft } from "./EventPreview";
 import { OffCampus } from "./OffCampus";
 import { ScheduleSide } from "./ScheduleSide";
 import { Auto, Help } from "./Help";
+import { useHidden } from "../../demo/DemoMode";
 
 export { interestsFromTitle };
 
@@ -153,16 +154,18 @@ function sendWhen(dateIso: string, todayIso: string) {
 }
 
 /** Everything Kinlight does with a new event, one short line each. */
-function effectsOf(o: { date: string; kind: EventKind; repeat: boolean; lantern: boolean; cap?: number; interests: Interest[]; invited: number; photos: boolean; idea?: IdeaPrefill; approval: boolean; newsletter: boolean; template: boolean; setup: NewEventSetup }): string[] {
+function effectsOf(o: { date: string; kind: EventKind; repeat: boolean; lantern: boolean; cap?: number; interests: Interest[]; invited: number; photos: boolean; idea?: IdeaPrefill; approval: boolean; newsletter: boolean; template: boolean; setup: NewEventSetup;
+  /** Alpha (demo control): no family RSVPs, public sign-ups or interest matching. */
+  alpha?: boolean }): string[] {
   const d = fromIso(o.date);
   const out: string[] = [];
   if (o.approval) out.push(`Waits for ${o.setup.approver.first} to approve it (it has a price). Then:`);
-  out.push(o.kind === "resident" ? "Website calendar: name, day, time and description only." : o.kind === "family" ? "Website calendar, with RSVP by replying to the text." : "Website calendar with a sign-up form; each sign-up reaches sales.");
+  out.push(o.kind === "resident" || o.alpha ? "Website calendar: name, day, time and description only." : o.kind === "family" ? "Website calendar, with RSVP by replying to the text." : "Website calendar with a sign-up form; each sign-up reaches sales.");
   out.push(`Large-print ${monthName(d)} calendar${o.repeat ? `, every ${dayName(d)}` : ""}, and a flyer for the front desk.`);
-  if (!o.lantern) out.push("On every resident’s week page (the link in Sunday’s text), picked out for those whose interests match.");
+  if (!o.lantern) out.push(o.alpha ? "On every resident’s week page (the link in Sunday’s text), where they can sign up." : "On every resident’s week page (the link in Sunday’s text), picked out for those whose interests match.");
   if (o.lantern) out.push("Lantern residents are invited in person by the care team.");
   else if (o.invited) out.push(`Personal invites to ${o.invited} residents who like ${andList(o.interests.map((i) => i.toLowerCase()))}, ${sendWhen(o.date, o.setup.todayIso)}, and a reminder the day before if they haven’t answered.`);
-  if (o.kind === "family") out.push(`A text to ${o.setup.families} families; each resident says yes first.`);
+  if (o.kind === "family" && !o.alpha) out.push(`A text to ${o.setup.families} families; each resident says yes first.`);
   out.push(`Reminders on the day${o.cap ? `; a waitlist if the ${o.cap} seats fill` : ""}.`);
   out.push(newsletterFor(o.date, o.setup.todayIso, o.newsletter));
   if (o.kind === "public") out.push("Google Business Profile, on Search and Maps.");
@@ -190,6 +193,14 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
   const writer = useEventWriter();
   const setLeader = useSetLeader();
   const { templates: mineTpls } = useEventChanges();
+  // Alpha (demo control), from src/data/alphaScope.ts: no seats, family RSVPs, personal invites, step-by-step plan,
+  // bus stops or room clash checks.
+  const noSeats = useHidden("staff.calendar.seats");
+  const noRsvps = useHidden("staff.calendar.familyRsvps");
+  const noInvites = useHidden("staff.calendar.invites");
+  const noPlan = useHidden("staff.calendar.leaderMaterials");
+  const noClash = useHidden("staff.calendar.roomClash");
+  const alpha = noSeats && noRsvps && noInvites;
   const tomorrow = iso(addDays(fromIso(setup.todayIso), 1));
   // Post opens with a sample event, so the numbers below are real; Calendar's "+ Add" and ideas start from their own.
   const p: EventPrefill = prefill ?? (idea ? {} : { ...setup.sample });
@@ -248,7 +259,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
   const pattern = { k: rk, days: days.length ? days : [d.getUTCDay()], until: until || undefined };
   const rule = ruleText(rk, pattern.days, d, until || undefined);
   const areaText = areas.length ? andList(areas) : "All residents";
-  const cap = Number(f.cap) || undefined;
+  const cap = noSeats ? undefined : Number(f.cap) || undefined;
   const photos = wantPhotos;
   const set = (k: keyof typeof f) => (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value });
   const toggleInt = (i: Interest) => setInts(interests.includes(i) ? interests.filter((x) => x !== i) : [...interests, i]);
@@ -259,13 +270,13 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
 
   // Room clashes: the same room at an overlapping time, on that day (or on any later week, if it repeats).
   const offCampus = f.room === OFF_CAMPUS;
-  const clash = setup.shared.includes(f.room) || offCampus ? undefined
+  const clash = noClash || setup.shared.includes(f.room) || offCampus ? undefined
     : [...setup.busy, ...extraBusy].filter((b) => !(editing && b.title === editing.title && b.room === editing.room && b.start === editing.start)).find((b) => b.room === f.room && start < b.end && end > b.start && (b.date === f.date || (repeat && b.date > f.date && fromIso(b.date).getUTCDay() === d.getUTCDay())));
 
   // What Kinlight writes, from the facts entered and nothing else.
   const when = repeat && rule ? `${rule.replace(/, until .*$/, "").replace(/^Every/, "every").replace(/^Monthly,/, "monthly on the")} at ${fmtTime(start)}` : `${dayName(d)}, ${monthName(d)} ${d.getUTCDate()}, at ${fmtTime(start)}`;
   const place = offCampus ? (stops.length ? `at ${placesText(stops)}` : "off campus") : f.room === "All floors" ? "on every floor" : `in the ${f.room.replace(/^The /, "")}`;
-  const tripLine = offCampus && stops.length ? ` A trip to ${placesText(stops)}; the bus leaves from the lobby.` : "";
+  const tripLine = offCampus && stops.length && !noPlan ? ` A trip to ${placesText(stops)}; the bus leaves from the lobby.` : "";
   const likes = andList(interests.map((i) => i.toLowerCase()));
   const written = !f.title ? "" :
     kind === "resident" ? `${f.title}, ${when}.${tripLine}${likes ? ` For residents who enjoy ${likes}.` : ""}${cap ? " Tap I’ll go on your week page, sign up at the front desk, or reply YES to your invite." : ""}${f.cost ? ` Cost: ${f.cost}.` : ""}` :
@@ -278,13 +289,13 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
   const newsSun = addDays(d, -d.getUTCDay());
   const newsTooLate = iso(newsSun) < setup.todayIso;
 
-  const invited = lantern ? [] : setup.invitees.filter((r) => r.interests.some((x) => interests.includes(x))).map((r) => r.name);
+  const invited = lantern || noInvites ? [] : setup.invitees.filter((r) => r.interests.some((x) => interests.includes(x))).map((r) => r.name);
   const isToday = f.date === setup.todayIso;
   const short = f.title.replace(/^Bus Trip: /, "") || "Your event";
   const sampleWhen = repeat ? `every ${dayName(d)}` : isToday ? (start >= 17 * 60 ? "tonight" : "today") : dayName(d);
   const sample = `${first(invited[0] ?? "Dorothy")}, ${short.split(":")[0]} is ${sampleWhen} at ${shortTime(start)}. ${cap ? "Want a seat?" : "Want to come?"} Reply YES.`;
   const approval = !!f.cost.trim() && !setup.isApprover;
-  const effects = effectsOf({ date: f.date, kind, repeat, lantern, cap, interests, invited: invited.length, photos, idea, approval, newsletter: news, template: keepTpl, setup });
+  const effects = effectsOf({ date: f.date, kind, repeat, lantern, cap, interests, invited: invited.length, photos, idea, approval, newsletter: news, template: keepTpl, setup, alpha });
   const blocked = !!clash && !share;
   const patternTouched = rk !== initPat.rk || until !== "" || pattern.days.join() !== initPat.days.join();
   const repeating = !!editing?.rule;
@@ -322,7 +333,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
   };
   const submit = () => {
     if (!f.title) { setTab("event"); return; }
-    if (offCampus && !stops.length) { setTab("event"); window.setTimeout(() => document.querySelector<HTMLInputElement>(".oc-search input")?.focus(), 50); return; }
+    if (offCampus && !stops.length && !noPlan) { setTab("event"); window.setTimeout(() => document.querySelector<HTMLInputElement>(".oc-search input")?.focus(), 50); return; }
     if (blocked) { setTab("time"); return; }
     if (editing && (repeating || patternTouched)) { setAskScope(true); return; }
     commit("one");
@@ -398,9 +409,10 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
           ))}
         </div>
         <Help label="Who sees it" align="end">
-          <p><b>Residents:</b> the website shows name, day, time and description only. Residents tap I’ll go on their week page, reply YES or sign up at the desk; families can ask for a seat.</p>
+          <p><b>Residents:</b> the website shows name, day, time and description only. Residents tap I’ll go on their week page, reply YES or sign up at the desk{noRsvps ? "" : "; families can ask for a seat"}.</p>
+          {noRsvps ? <p><b>Families</b> and <b>Public:</b> on the website calendar. Families ask from their weekly message; residents sign up with the activities team.</p> : <>
           <p><b>Families:</b> families reply to the text with how many are coming; the resident says yes first.</p>
-          <p><b>Public:</b> anyone can sign up on the website, and each sign-up is a lead for sales.</p>
+          <p><b>Public:</b> anyone can sign up on the website, and each sign-up is a lead for sales.</p></>}
         </Help>
       </div>
       <fieldset className="po-field">
@@ -414,10 +426,10 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
         <label>Led by<select value={leader} onChange={(ev) => setLeaderSel(ev.target.value)}><option value="">Nobody yet</option>{setup.staff.map((n) => <option key={n} value={n}>{n === setup.me ? `${n} (you)` : n}</option>)}</select></label>
         <label>Room<select value={f.room} onChange={set("room")}>{setup.rooms.map((r) => <option key={r}>{r}</option>)}<option value={OFF_CAMPUS}>Off campus (a trip)</option></select></label>
       </div>
-      {offCampus && <OffCampus stops={stops} onChange={(x) => { setStops(x); if (!planSel) setPlan(null); }} from={setup.brand.name} minutes={end - start} />}
-      <div className="sx-row">
-        <label>Seats<input type="number" min={0} inputMode="numeric" value={f.cap} onChange={set("cap")} placeholder="No limit" /></label>
-        {kind !== "public" && !lantern && (
+      {offCampus && !noPlan && <OffCampus stops={stops} onChange={(x) => { setStops(x); if (!planSel) setPlan(null); }} from={setup.brand.name} minutes={end - start} />}
+      {!(noSeats && noRsvps) && <div className="sx-row">
+        {!noSeats && <label>Seats<input type="number" min={0} inputMode="numeric" value={f.cap} onChange={set("cap")} placeholder="No limit" /></label>}
+        {kind !== "public" && !lantern && !noRsvps && (
           <label>
             Before a family member can come
             <select value={famOk ?? familyOkOf({ kind, cap })} onChange={(ev) => setFamOk(ev.target.value as FamilyOk)}>
@@ -425,20 +437,20 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
             </select>
           </label>
         )}
-      </div>
+      </div>}
       <fieldset className="po-field">
         <legend className="sx-lbl">Interests</legend>
         <div className="sx-chips po-ints" role="group" aria-label="Matching interests">
           {setup.interests.map((i) => <button key={i} type="button" aria-pressed={interests.includes(i)} onClick={() => toggleInt(i)}>{interests.includes(i) && <Icon name="check" />}{i}</button>)}
         </div>
-        <div className="po-invited">
+        {!noInvites && <div className="po-invited">
           {lantern ? "Lantern: invited in person" : <><b>{invited.length}</b> residents invited, and it’s picked out on their week page</>}
           <Help label="How invites work">
             <p>Each resident who chose one of these interests gets a personal text: “{sample}”</p>
             <p>It’s also picked out for them on their week page, the link in Sunday’s text. A YES or “I’ll go” books them. Lantern residents aren’t texted; the care team asks in person.</p>
             {!ints && f.title && <p>Suggested from the title; tap to change.</p>}
           </Help>
-        </div>
+        </div>}
       </fieldset>
       <div className="po-pair po-opts">
         <label className="sx-check"><input type="checkbox" checked={wantPhotos} onChange={(ev) => setWantPhotos(ev.target.checked)} /> Photos wanted</label>
@@ -455,7 +467,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
         <span className="po-lbl">Description</span>
         <textarea aria-label="Description" rows={3} value={text} onChange={(ev) => setDesc(ev.target.value)} placeholder="Written once there’s a title." />
       </label>
-      <fieldset className="po-field po-plan">
+      {!noPlan && <fieldset className="po-field po-plan">
         <legend className="sx-lbl">What they’ll do <span className="sx-hint">{planSel ? "your plan" : "Kinlight’s draft, from the title and times"}</span></legend>
         <ol>
           {plan.map((x, i) => (
@@ -471,7 +483,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
           {planSel && <button type="button" className="sx-link" onClick={() => setPlan(null)}>Use Kinlight’s draft</button>}
         </div>
         <p className="sx-hint">Residents see this when they open the activity on their week page.</p>
-      </fieldset>
+      </fieldset>}
       {!keepLocal && (
         <label className="sx-check po-keep">
           <input type="checkbox" checked={keepTpl} onChange={(ev) => setKeepTpl(ev.target.checked)} />
@@ -541,7 +553,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
             {share ? "They’ll share the room." : <><button type="button" className="sx-link pt-linkbtn" onClick={() => setShare(true)}>They can share</button>, or change the room on the Event tab.</>}
           </p>
         </div>
-      ) : (
+      ) : noClash ? null : (
         <p className="po-free"><Icon name="check" /> {offCampus ? (stops.length ? `Off campus: ${placesText(stops)}` : "Off campus: add where it’s going on the Event tab") : `${f.room} is free`}</p>
       )}
     </>
@@ -595,7 +607,7 @@ export function NewEvent({ setup, prefill, idea, inDrawer = false, extraBusy = [
             )}
           </div>
           {!f.title && tab !== "event" && <p className="sx-hint po-need">Give it a title on the Event tab first.</p>}
-          {offCampus && !stops.length && <p className="sx-hint po-need">It’s off campus: add where it’s going on the Event tab.</p>}
+          {offCampus && !stops.length && !noPlan && <p className="sx-hint po-need">It’s off campus: add where it’s going on the Event tab.</p>}
         </div>
       )}
     </form>

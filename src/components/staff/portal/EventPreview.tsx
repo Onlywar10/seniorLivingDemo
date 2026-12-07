@@ -21,6 +21,7 @@ import { WeekPage } from "../../week/WeekPage";
 import { poolToCal, weekItems } from "../../week/LiveWeek";
 import { applyChanges, useEventChanges } from "../eventStore";
 import { useStaffCommunity } from "../StaffCommunity";
+import { useHidden } from "../../demo/DemoMode";
 
 /** The event as the form has it right now. */
 export interface Draft {
@@ -168,6 +169,8 @@ function WebWeek({ events, draftKeys, weekFrom, todayIso, draft, domain, brand }
 
 /** What the website tells a visitor about one event, by who it's for: never seats, waitlists or a resident's name. */
 function PublicDetails({ e, isNew, draft, brand }: { e: CalEvent; isNew: boolean; draft: Draft; brand: string }) {
+  // Alpha (demo control): public events wait for beta, so the website takes no sign-ups or RSVPs (site.events.reservations).
+  const noSignUp = useHidden("site.events.reservations");
   const d = fromIso(e.date);
   const desc = isNew ? draft.desc : e.desc || draftDescription(e);
   const rule = isNew ? draft.rule : e.rule;
@@ -183,11 +186,12 @@ function PublicDetails({ e, isNew, draft, brand }: { e: CalEvent; isNew: boolean
           {e.cost && <div><dt>Cost</dt><dd>{e.cost}</dd></div>}
         </dl>
         <p>{desc || "The description goes here once there’s a title."}</p>
-        {e.kind === "public" && <span className="po-web-btn">Sign up</span>}
-        {e.kind === "family" && <p className="ep-public-note">Families: RSVP from your weekly message.</p>}
+        {e.kind === "public" && !noSignUp && <span className="po-web-btn">Sign up</span>}
+        {e.kind === "family" && !noSignUp && <p className="ep-public-note">Families: RSVP from your weekly message.</p>}
+        {e.kind !== "resident" && noSignUp && <p className="ep-public-note">Residents: sign up with the activities team. Families: ask from your weekly message.</p>}
         {e.kind === "resident" && <p className="ep-public-note">For residents. Residents: sign up from your week page or at the front desk.</p>}
       </div>
-      <p className="sx-hint">{e.kind === "resident" ? "The website shows a resident activity’s name, day, time and description only: never the room, the seats or who’s going." : e.kind === "family" ? "Families RSVP from their weekly message; the website only shows that it’s on, and where." : "Anyone can sign up on the website, and each sign-up reaches sales."}</p>
+      <p className="sx-hint">{noSignUp && e.kind !== "resident" ? "The website shows that it’s on, and where; it takes no sign-ups." : e.kind === "resident" ? "The website shows a resident activity’s name, day, time and description only: never the room, the seats or who’s going." : e.kind === "family" ? "Families RSVP from their weekly message; the website only shows that it’s on, and where." : "Anyone can sign up on the website, and each sign-up reaches sales."}</p>
     </div>
   );
 }

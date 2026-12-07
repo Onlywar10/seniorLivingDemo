@@ -9,7 +9,7 @@
 // Source: Kinlight Alpha (MVP): Features and Demo Trim (rev 61). Not to be confused with the older screens that carry
 // "alpha" in their names (src/data/staff/alpha.ts, src/components/staff/alpha/*): those are ordinary beta screens.
 import { withinCommunity } from "@/lib/sites";
-import type { Section } from "./staff/shared";
+import type { Access, Section } from "./staff/shared";
 
 export type Cut = "hide" | "simplify";
 export interface ScopeEntry {
@@ -41,6 +41,7 @@ const scope = {
   "staff.calendar.planning": { cut: "hide", what: "Expected numbers, regulars and photo tags." },
   "staff.calendar.familyRsvps": { cut: "hide", what: "Family RSVPs." },
   "staff.calendar.lanternView": { cut: "hide", what: "The Lantern view (Lantern stays as a category)." },
+  "staff.calendar.ideas": { cut: "hide", what: "The Ideas panel beside the calendar (residents’ ideas and what was most and least attended)." },
 
   "staff.menus": { cut: "simplify", what: "Weekly menus, meal periods, specials and the printable menu." },
   "staff.menus.desk": { cut: "hide", what: "The dining desk." },
@@ -111,10 +112,17 @@ export const alphaScope: Record<AlphaKey, ScopeEntry> = scope;
 /** Is this part of the demo gone in alpha? */
 export const alphaHides = (key: AlphaKey) => alphaScope[key].cut === "hide";
 
-/** Is this whole staff section gone in alpha (Automations, Feedback, Apartments)? */
-export const alphaSectionHidden = (s: Section) => {
+/** A role whose only part of a section is something alpha hides loses the whole section from its menu. */
+const partHidden: Partial<Record<Access, AlphaKey>> = { "dining-requests": "staff.menus.diningRequests", "prospect-numbers": "staff.reports.extra" };
+
+/**
+ * Is this staff section gone from the menu in alpha? Either the whole section waits for beta (Automations, Feedback,
+ * Apartments), or the role's only part of it does (the front desk's Menus is Dining requests only).
+ */
+export const alphaSectionHidden = (s: Section, access?: Access) => {
   const e = (alphaScope as Record<string, ScopeEntry>)[`staff.${s}`];
-  return e?.cut === "hide";
+  const part = access && partHidden[access];
+  return e?.cut === "hide" || (!!part && alphaHides(part));
 };
 
 /**
