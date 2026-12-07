@@ -4,7 +4,9 @@ import { NotYours } from "@/components/staff/portal/NotYours";
 import { PickCommunity } from "@/components/staff/StaffCommunity";
 import { PageHead } from "@/components/staff/ui";
 import { sectionAccess } from "@/data/staff/access";
+import { alphaHides } from "@/data/alphaScope";
 import { newsletter } from "@/data/staff/newsletter";
+import { isAlpha } from "@/lib/demoMode";
 import { viewer } from "@/data/staff/portal";
 import { getStaffCommunity } from "@/data/staff/server";
 import "@/app/staff/newsletter.css";
@@ -19,7 +21,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   if (!access && !viaCard) return <NotYours section="Newsletter" />;
   const sc = await getStaffCommunity();
   if (!sc) return <PickCommunity screen="Newsletter" />;
-  const issue = newsletter(sc.s.slug);
+  // Alpha (demo control): families don't RSVP by text, so family events say when and where, not "reply with how many".
+  const issue = newsletter(sc.s.slug, { noRsvp: (await isAlpha()) && alphaHides("staff.calendar.familyRsvps") });
   const me = viewer(sc.s.slug, as);
   return (
     <>

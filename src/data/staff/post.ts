@@ -492,11 +492,46 @@ export function deliveryOf(slug: CommunitySlug): Delivery {
 export interface WentRow { k: "web" | "text" | "email" | "digest" | "print"; label: string; detail: string; off?: boolean }
 export interface RecentPost { id: string; title: string; by: string; when: string; audience: string; rows: WentRow[] }
 
+/** A sample post's title, rewritten around the community's own calendar so it fits today's date and season: the
+ *  stored samples were written in late October ("Harvest Happy Hour on Friday", "Lantern Pumpkin Painting tomorrow").
+ *  The kind of post stays the same: an event coming up, a Lantern event the next day, photos from one just past,
+ *  next month's calendar. Sent counts, timings and audiences are kept. */
+function postTitle(slug: CommunitySlug, x: { title: string; audience: string; mins: number }, used: Set<string>): string {
+  if (/digest|your week/i.test(x.title)) return x.title;
+  const c = communities[slug];
+  const t = today();
+  // The day the post went out.
+  const sentOn = addDays(t, -Math.floor((x.mins - nowMinutes() + 1439) / 1440));
+  if (/calendar is live/i.test(x.title)) return `The ${monthName(addDays(sentOn, 7))} calendar is live`;
+  const lantern = /lantern/i.test(x.audience);
+  const pick = (from: Date, days: number) => {
+    const all = c.staffEventsBetween(from, days, iso(t)).flatMap((d) => d.events)
+      .filter((e) => !!e.lantern === lantern && !used.has(e.title));
+    const rank = (e: (typeof all)[number]) => (e.special ? 0 : e.cat === "trips" ? 1 : e.cat === "music" ? 2 : e.cat === "community" ? 3 : e.cat === "fitness" || e.cat === "faith" ? 5 : 4);
+    const e = [...all].sort((a, b) => rank(a) - rank(b))[0];
+    if (e) used.add(e.title);
+    return e;
+  };
+  if (/photos are up/i.test(x.title)) {
+    const e = pick(addDays(sentOn, -3), 3);
+    return e ? `${e.title}: photos are up` : x.title;
+  }
+  if (lantern) {
+    const e = pick(addDays(sentOn, 1), 1);
+    return e ? `${e.title} tomorrow at ${fmtTime(e.start)}` : x.title;
+  }
+  const e = pick(addDays(sentOn, 1), 6);
+  if (!e) return x.title;
+  const day = dayName(fromIso(e.date));
+  return e.title.includes(day) ? `${e.title}, ${dayShort(fromIso(e.date))}` : `${e.title} on ${day}`;
+}
+
 /** The last few things posted, each with where it went: from what was actually sent (delivered, opened). */
 export function recentPosts(slug: CommunitySlug, n = 5): RecentPost[] {
   const s = getStaffData(slug);
   const d = deliveryOf(slug);
   const t = today();
+  const used = new Set<string>();
   // Minutes since the last digest went (Sunday, 5 pm): anything older than this was in it.
   const raw = t.getUTCDay() * 1440 + nowMinutes() - 17 * 60;
   const sinceDigest = raw < 0 ? raw + 7 * 1440 : raw;
@@ -522,7 +557,7 @@ export function recentPosts(slug: CommunitySlug, n = 5): RecentPost[] {
       { k: "digest", label: "Digest", detail: digest ? "This is the digest" : lantern ? "Not in the digest (Lantern families only)" : x.mins > sinceDigest ? `In the digest on ${lastDigest}` : `In the next digest, ${d.digest}`, off: lantern },
       { k: "print", label: "Printed", detail: lantern ? "A copy for each Lantern resident’s room" : `${d.print} copies from the front desk (${d.largePrint} large print)` },
     ];
-    return { id: x.id, title: x.title, by: s.people[x.by]?.name ?? x.by, when: ago(x.mins), audience: x.audience, rows };
+    return { id: x.id, title: postTitle(slug, x, used), by: s.people[x.by]?.name ?? x.by, when: ago(x.mins), audience: x.audience, rows };
   });
 }
 
@@ -535,6 +570,9 @@ export interface PhotoPostSetup {
   /** Events from the last week (and today's), newest first: the one the photos belong to. */
   events: { id: string; title: string; label: string; lantern: boolean }[];
   delivery: Delivery;
+  /** Who approves resident photos (Settings → approval rules): a photo showing someone with no photo consent on file
+   *  goes to them first. `isMe` when the person posting is that approver. */
+  consentApprover: { name: string; first: string; isMe: boolean };
 }
 
 export function photoPostSetup(slug: CommunitySlug, as: StaffRole): PhotoPostSetup {
@@ -549,5 +587,6 @@ export function photoPostSetup(slug: CommunitySlug, as: StaffRole): PhotoPostSet
     .sort((a, b) => (a.date === b.date ? b.start - a.start : a.date < b.date ? 1 : -1))
     .slice(0, 14)
     .map((e) => ({ id: `${e.id}@${e.date}`, title: e.title, label: `${e.title} · ${e.date === iso(t) ? "today" : dayShort(fromIso(e.date))}, ${fmtTime(e.start)}`, lantern: !!e.lantern }));
-  return { kit, people, events, delivery: deliveryOf(slug) };
+  const ca = s.people[s.roles.approver]?.name ?? kit.approver.name;
+  return { kit, people, events, delivery: deliveryOf(slug), consentApprover: { name: ca, first: ca.split(" ")[0], isMe: as === "manager" } };
 }

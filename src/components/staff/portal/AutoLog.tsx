@@ -92,7 +92,7 @@ export function LogLines({ rows, names, todayIso, showTo = true, empty = "Nothin
 }
 
 /** On a resident's page: what Kinlight sent them and their family, by person. */
-export function SentByKinlight({ rows, names, todayIso, people, focus, fn }: { rows: LogRow[]; names: Record<string, string>; todayIso: string; people: string[]; focus?: string; fn: string }) {
+export function SentByKinlight({ rows, names, todayIso, people, focus, fn, alpha = false }: { rows: LogRow[]; names: Record<string, string>; todayIso: string; people: string[]; focus?: string; fn: string; alpha?: boolean }) {
   const [who, setWho] = useState<string>(focus && people.includes(focus) ? focus : "");
   const [more, setMore] = useState(30);
   const shown = rows.filter((r) => !who || r.to === who);
@@ -102,7 +102,7 @@ export function SentByKinlight({ rows, names, todayIso, people, focus, fn }: { r
       <header className="rs-sec-h">
         <div>
           <h2>Messages Kinlight sent</h2>
-          <p className="sx-hint">The last 7 days, to {fn} and their family: reminders, invites, confirmations and the morning menu. Staff messages are under Family.</p>
+          <p className="sx-hint">The last 7 days, to {fn} and their family: {alpha ? "the Sunday digest, event reminders, alerts, each morning’s Your week link and family invitations" : "reminders, invites, confirmations and the morning menu"}. Staff messages are under Family.</p>
         </div>
       </header>
       <div className="sx-chips" role="group" aria-label="Show messages to">
@@ -112,7 +112,7 @@ export function SentByKinlight({ rows, names, todayIso, people, focus, fn }: { r
           return <button key={p} type="button" aria-pressed={who === p} onClick={() => setWho(p)} disabled={!n}>{p} <small>{n}</small></button>;
         })}
       </div>
-      {failed > 0 && <p className="sx-callout"><Icon name="alert" /> <span>{failed === 1 ? "One message" : `${failed} messages`} didn’t arrive. Open it to see why, or fix it in Automations → Problems.</span></p>}
+      {failed > 0 && <p className="sx-callout"><Icon name="alert" /> <span>{failed === 1 ? "One message" : `${failed} messages`} didn’t arrive. Open it to see why{alpha ? "" : ", or fix it in Automations → Problems"}.</span></p>}
       <LogLines rows={shown.slice(0, more)} names={names} todayIso={todayIso} showTo={!who} empty={who ? `Nothing sent to ${who} in the last 7 days.` : "Nothing sent in the last 7 days."} />
       {shown.length > more && <button type="button" className="sx-btn sx-btn-sm" onClick={() => setMore((m) => m + 30)}>Show {Math.min(30, shown.length - more)} more</button>}
     </section>

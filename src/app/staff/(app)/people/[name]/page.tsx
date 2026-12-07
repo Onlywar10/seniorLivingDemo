@@ -11,6 +11,8 @@ import { INTERESTS } from "@/data/staff/engage";
 import { viewer } from "@/data/staff/portal";
 import { residentProfile } from "@/data/staff/resident";
 import { automationNames, sentAbout } from "@/data/staff/automations";
+import { ALPHA_SENT_NAMES, alphaSentAbout } from "@/data/staff/alphaSent";
+import { alphaHides } from "@/data/alphaScope";
 import { alphaRemovalPlan, removalPlan } from "@/data/staff/removal";
 import { isAlpha } from "@/lib/demoMode";
 import { iso, today } from "@/lib/clock";
@@ -39,6 +41,9 @@ export default async function ResidentRoute({ params, searchParams }: { params: 
   const plan = as === "manager" || presetOf[as] === "Approver" ? removalPlan(sc.s.slug, p.record, p.legal) : undefined;
   // Alpha (demo control): Remove a resident stays, without the beta parts (invites, family requests, waitlists).
   const alpha = await isAlpha();
+  // Alpha (demo control): "Kinlight sent" lists what the alpha sends: the Sunday digest, event reminders, alerts and
+  // each morning's Your week link.
+  const alphaSent = alpha && alphaHides("staff.people.kinlightTexts");
   return (
     <>
       <p className="rs-back">{hasPeople ? <Link className="sx-link" href="/staff/people"><Icon name="left" /> People</Link> : <BackLink fallback="/staff/today" />}</p>
@@ -51,8 +56,8 @@ export default async function ResidentRoute({ params, searchParams }: { params: 
         member={member}
         openWelcome={welcome === "1"}
         messageTo={msg}
-        sent={sentAbout(sc.s.slug, p.record.name)}
-        autoNames={automationNames(sc.s.slug)}
+        sent={alphaSent ? alphaSentAbout(sc.s.slug, p) : sentAbout(sc.s.slug, p.record.name)}
+        autoNames={alphaSent ? { ...automationNames(sc.s.slug), ...ALPHA_SENT_NAMES } : automationNames(sc.s.slug)}
         todayIso={iso(today())}
         removal={plan && alpha ? alphaRemovalPlan(plan) : plan}
         as={as}

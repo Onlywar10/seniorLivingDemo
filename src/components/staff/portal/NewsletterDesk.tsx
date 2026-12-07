@@ -8,6 +8,7 @@ import type { StaffRole } from "@/data/staff/shared";
 import { say } from "../store";
 import { Badge, Kpi } from "../ui";
 import { Help } from "./Help";
+import { useHidden } from "../../demo/DemoMode";
 
 const first = (n = "") => n.split(" ")[0];
 
@@ -31,6 +32,8 @@ interface Live extends Story {
 export function NewsletterDesk({ issue, me, as, canApprove, viaCard }: { issue: Issue; me: string; as: StaffRole; canApprove: boolean; viaCard: boolean }) {
   // Each person works on and approves their own section; the executive director can change any of it.
   const all = as === "manager";
+  // Alpha (demo control): families don't RSVP to family events by text.
+  const noRsvp = useHidden("staff.calendar.familyRsvps");
   const isMine = (x: { owner?: StaffRole }) => all || !x.owner || x.owner === as;
   const ownerFirst = (x: { owner?: StaffRole }) => first(issue.owners[(x.owner ?? "events") as keyof Issue["owners"]] ?? "");
   const [stories, setStories] = useState<Live[]>(() =>
@@ -270,7 +273,7 @@ export function NewsletterDesk({ issue, me, as, canApprove, viaCard }: { issue: 
             <Icon name="sparkle" />
             <span>{visible.length} {visible.length === 1 ? "story" : "stories"} · {issue.used.activities} activities so far · {issue.used.photos} photos from {issue.used.photoEvents} {issue.used.photoEvents === 1 ? "event" : "events"}</span>
             <Help label="What Kinlight wrote it from" align="end">
-              <p>Kinlight wrote it only from this week’s {issue.used.activities} activities so far, {issue.used.photos} photos from {issue.used.photoEvents} {issue.used.photoEvents === 1 ? "event" : "events"}, next week’s {issue.used.next} events, {issue.used.family} family {issue.used.family === 1 ? "event" : "events"} to RSVP to, and next week’s menus. Nothing else.</p>
+              <p>Kinlight wrote it only from this week’s {issue.used.activities} activities so far, {issue.used.photos} photos from {issue.used.photoEvents} {issue.used.photoEvents === 1 ? "event" : "events"}, next week’s {issue.used.next} events, {issue.used.family} family {issue.used.family === 1 ? "event" : "events"}{noRsvp ? "" : " to RSVP to"}, and next week’s menus. Nothing else.</p>
               {issue.leftOut > 0 && <p>{issue.leftOut} {issue.leftOut === 1 ? "photo was" : "photos were"} left out: someone in {issue.leftOut === 1 ? "it has" : "them has"} no photo consent on file.</p>}
             </Help>
           </div>

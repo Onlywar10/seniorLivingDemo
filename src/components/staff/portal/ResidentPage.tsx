@@ -112,7 +112,8 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
     say(`Sent to ${first(to)} by ${m.via.toLowerCase()}${lang !== "English" ? `, in ${lang}` : ""}. Filed on ${fn}’s page.`);
   };
 
-  const sentShown = noBetaTexts ? sent.filter((r) => ALPHA_SENDS.has(r.auto) && !r.combined) : sent;
+  // In alpha the server already sends only what the alpha sends (src/data/staff/alphaSent.ts; "a-" ids are alpha-only).
+  const sentShown = noBetaTexts ? sent.filter((r) => (ALPHA_SENDS.has(r.auto) || r.auto.startsWith("a-")) && !r.combined) : sent;
   const timelineShown = noInvites || noRequests ? asSignups(timeline, noReport) : timeline;
   const upcomingShown = noInvites || noRequests ? asSignups(upcoming, noReport) : upcoming;
   const ownShown = noBetaTexts ? own.filter((m) => !/^(own|inv)-/.test(m.id)) : own;
@@ -200,7 +201,7 @@ export function ResidentPage({ p, me, community, interests, tab: initialTab, ope
           onInvite={(m) => { setRec((r) => ({ ...r, family: [...r.family, m] })); say(`Invite sent to ${m.name} by ${m.channel.toLowerCase()}. One reminder in a few days, then it stops.`); }}
         />
       )}
-      {view === "kinlight" && <SentByKinlight key={kinFor ?? "all"} rows={sentShown} names={autoNames} todayIso={todayIso} people={[rec.name, ...rec.family.map((m) => m.name)].filter((n, i, a) => a.indexOf(n) === i)} focus={kinFor} fn={fn} />}
+      {view === "kinlight" && <SentByKinlight key={kinFor ?? "all"} alpha={noBetaTexts} rows={sentShown} names={autoNames} todayIso={todayIso} people={[rec.name, ...rec.family.map((m) => m.name)].filter((n, i, a) => a.indexOf(n) === i)} focus={kinFor} fn={fn} />}
       {removing && removal && <RemoveResident plan={removal} me={me} as={as} admin={as === "manager"} approver={approver} community={community} phone={phone} todayIso={todayIso} onClose={() => setRemoving(false)} />}
       {view === "notes" && <Notes fn={fn} notes={notes} open={noteOpen} setOpen={setNoteOpen} onAdd={(text) => { setNotes((n) => [{ id: `new-${Date.now()}`, when: "Just now", by: me, text }, ...n]); setNoteOpen(false); say("Note saved. Staff only."); }} />}
       {view === "report" && <Report p={p} community={community} visits={eng.visits.length} />}

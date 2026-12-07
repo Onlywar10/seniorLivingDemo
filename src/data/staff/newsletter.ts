@@ -255,7 +255,8 @@ const TEASERS: { q: string; a: string }[] = [
 
 /* ------------------------------------------------------------ the issue */
 
-export function newsletter(slug: CommunitySlug): Issue {
+/** `noRsvp` (alpha): families don't RSVP by text, so family events say only that families are welcome, when and where. */
+export function newsletter(slug: CommunitySlug, opts: { noRsvp?: boolean } = {}): Issue {
   const c = communities[slug];
   const s = getStaffData(slug);
   const t = today();
@@ -338,8 +339,10 @@ export function newsletter(slug: CommunitySlug): Issue {
   if (familyEvents.length) {
     const fe = familyEvents.slice(0, 3);
     stories.push({
-      id: "family", kind: "family", title: fe.length === 1 ? `Families welcome: ${clean(fe[0].title)}` : "Family events to RSVP to",
-      text: `${fe.length === 1 ? `Families are welcome at ${clean(fe[0].title)} on ${dayShort(fromIso(fe[0].date))} at ${fmtTime(fe[0].start)}.` : `Families are welcome at ${listOf(fe.map((e) => clean(e.title)))}.`} Reply to our text with how many are coming. We check with your resident first, then confirm.`,
+      id: "family", kind: "family", title: fe.length === 1 ? `Families welcome: ${clean(fe[0].title)}` : opts.noRsvp ? "Families welcome" : "Family events to RSVP to",
+      text: opts.noRsvp
+        ? fe.map((e) => `Families are welcome at ${clean(e.title)} on ${dayName(fromIso(e.date))}, ${shortDate(fromIso(e.date))} at ${fmtTime(e.start)}${inRoom(e.room)}.`).join(" ")
+        : `${fe.length === 1 ? `Families are welcome at ${clean(fe[0].title)} on ${dayShort(fromIso(fe[0].date))} at ${fmtTime(fe[0].start)}.` : `Families are welcome at ${listOf(fe.map((e) => clean(e.title)))}.`} Reply to our text with how many are coming. We check with your resident first, then confirm.`,
       photo: "/img/grandkid-parade.jpg", photos: ["/img/grandkid-parade.jpg", "/img/mother-daughter.jpg", "/img/grandkid-nature.jpg"],
       items: fe.map((e) => ({ title: e.title, when: when(e), kind: "family", place: e.room })),
       source: `From the calendar: ${fe.length} family ${fe.length === 1 ? "event" : "events"} in the next three weeks`, public: false,
@@ -508,7 +511,7 @@ export function newsletter(slug: CommunitySlug): Issue {
     const text = wk2 === "this"
       ? [`${name} brought residents together on ${dayName(d)} ${partOfDay(e.start)}${where}.`, e.leader ? `Thank you to ${e.leader} for leading it.` : "", desc, "More photos are in the gallery on our website."]
       : fam
-        ? [`Families are welcome at ${name} on ${dayName(d)}, ${shortDate(d)} at ${fmtTime(e.start)}${where}.`, desc, e.leader ? `${e.leader} is hosting.` : "", "Reply to our text with how many are coming. We check with your resident first, then confirm."]
+        ? [`Families are welcome at ${name} on ${dayName(d)}, ${shortDate(d)} at ${fmtTime(e.start)}${where}.`, desc, e.leader ? `${e.leader} is hosting.` : "", opts.noRsvp ? "" : "Reply to our text with how many are coming. We check with your resident first, then confirm."]
         : [`Join us for ${name} on ${dayName(d)}, ${shortDate(d)} at ${fmtTime(e.start)}${where}.`, desc, e.leader ? `${e.leader} is leading it.` : "", e.cost ? `The cost is ${e.cost}.` : "", "Everyone is welcome: just come along, or ask at the front desk."];
     const ph = picsFor(e);
     return {

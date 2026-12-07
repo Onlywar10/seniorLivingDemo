@@ -625,6 +625,8 @@ button.ep-ev[aria-pressed="true"] { outline: 2px solid var(--green-deep); outlin
 .po-consent p .icon { width: 16px; height: 16px; }
 .po-consent ul { margin: 0; padding-left: 22px; color: var(--sx-ink-2); }
 .po-consent li.no { color: var(--sx-warn-ink, #8a4b00); font-weight: 600; }
+.po-consent.warn { background: var(--sx-warn-tint); border: 1px solid #ecdcb2; }
+.po-consent.warn p { color: var(--sx-warn-ink, #8a4b00); }
 
 /* "Draft it for me": the button beside a text box, and the label on what it wrote. */
 .po-draft-btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--green-deep); background: #fff; border: 1px solid var(--sx-line); border-radius: 999px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
