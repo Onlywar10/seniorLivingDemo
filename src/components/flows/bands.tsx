@@ -16,7 +16,7 @@ import { queue } from "@/data/staff/portal";
 import { familyEmails, prospectEmails, residentEmails, staffEmails, weekAheadFor } from "./emails";
 import { Mail, Paper, moreScreens } from "./screens";
 import type { Band, Frame, Preview, SceneKind, SiteAction } from "./types";
-import { hiddenInAlpha, type AlphaKey } from "@/data/alphaScope";
+import { alphaHides, hiddenInAlpha, type AlphaKey } from "@/data/alphaScope";
 
 /**
  * Alpha (demo control): the flows that wait for beta, each with the entry in src/data/alphaScope.ts that hides it.
@@ -32,6 +32,18 @@ const ALPHA_HIDDEN_FLOWS: Record<string, AlphaKey> = {
   "r-join": "phones.rsvpStories", // the resident's side of a family RSVP
   "s-signups": "staff.calendar.requests", // family seat requests and RSVPs
   "s-reply": "staff.messages.familyReplies",
+  "r-checkin": "phones.checkinCards", // check-in cards scanned at the door
+  "r-share": "phones.familyShare", // the resident choosing what family see
+};
+
+/** Alpha: flows that stay but lose steps, with a new title and hook to match. */
+const ALPHA_TRIMMED_FLOWS: Record<string, { key: AlphaKey; title: string; hook: string; drop: string[] }> = {
+  "s-leads": {
+    key: "phones.waitlistStep",
+    title: "Questions and tours",
+    hook: "The front desk’s part. Questions from the website arrive with one acknowledgement already sent, and a person answers; nothing follows up automatically. Tours booked online are counted on the day.",
+    drop: ["s-leads-mark", "s-leads-wait"],
+  },
 };
 
 /** Alpha: drop the beta flows, and any live page in a preview that alpha hides (Apartments, the surveys report). */
@@ -41,6 +53,10 @@ function alphaCut(bands: Band[]): Band[] {
     ...b,
     flows: b.flows
       .filter((f) => !ALPHA_HIDDEN_FLOWS[f.id])
+      .map((f) => {
+        const trim = ALPHA_TRIMMED_FLOWS[f.id];
+        return trim && alphaHides(trim.key) ? { ...f, title: trim.title, hook: trim.hook, steps: f.steps.filter((st) => !trim.drop.includes(st.id)) } : f;
+      })
       .map((f) => ({
         ...f,
         steps: f.steps

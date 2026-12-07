@@ -12,6 +12,8 @@ import { VisitBand } from "@/components/VisitBand";
 import { getCommunity } from "@/lib/community-server";
 import { diningCopy } from "@/data/communities/copy/dining";
 import { addDays, dayShort, fmtRange, fromIso, iso, longDate, nowMinutes, sundayOf, today } from "@/lib/clock";
+import { alphaHides } from "@/data/alphaScope";
+import { isAlpha } from "@/lib/demoMode";
 import "@/components/dining/dining.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -84,7 +86,9 @@ export default async function DiningPage() {
 
   const chef = team.find((p) => p.role === "Culinary Director");
   const host = team.find((p) => p.role === "Dining Experience Director");
-  const people = [chef, host].filter((p): p is NonNullable<typeof chef> => !!p);
+  // Alpha (demo control): the dining team doesn't take bookings, so the Dining Experience Director's bio drops them.
+  const noBookings = (await isAlpha()) && alphaHides("site.dining.bookings");
+  const people = [chef, noBookings && host ? { ...host, bio: copy.hostBioAlpha } : host].filter((p): p is NonNullable<typeof chef> => !!p);
 
   return (
     <>

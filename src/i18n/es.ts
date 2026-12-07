@@ -3936,4 +3936,7 @@ export const es: Record<string, string> = {
   "Opening Fall {1}": "Abre en otoño de {1}",
   "Tap a pin or a community to go there.": "Toque un punto o una comunidad para ir allí.",
   "Book a tour": "Reserve un recorrido",
+  // Alpha (demo control): the dining page's Dining Experience Director, without bookings.
+  "Simone oversees all three restaurants, and makes sure the service lives up to the cooking.": "Simone supervisa los tres restaurantes y se asegura de que el servicio esté a la altura de la cocina.",
+  "Celeste oversees all three restaurants. Once a month she trades the dining room for a demo kitchen and teaches residents a favorite recipe.": "Celeste supervisa los tres restaurantes. Una vez al mes cambia el comedor por una cocina de demostración y enseña a los residentes una de sus recetas favoritas.",
 };

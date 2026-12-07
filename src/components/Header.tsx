@@ -7,7 +7,7 @@ import { useT } from "@/i18n/client";
 import { useCommunity, useCommunityPath } from "@/lib/community";
 import { Logo } from "./Logo";
 import { Icon } from "./Icon";
-import { useDemoMode } from "./demo/DemoMode";
+import { useDemoMode, useHidden } from "./demo/DemoMode";
 import { hiddenInAlpha } from "@/data/alphaScope";
 
 export function Header() {
@@ -15,9 +15,16 @@ export function Header() {
   const { t } = useT();
   const { nav: all, site } = useCommunity();
   // Alpha (demo control): pages that wait for beta (care assessment, cost comparison, guides) leave the menu.
+  // With no albums feature, "Photo Albums" is just "Photos".
   const { alpha } = useDemoMode();
-  const nav = alpha ? all.filter((n) => !hiddenInAlpha(n.href)).map((n) => (n.children ? { ...n, children: n.children.filter((c) => !hiddenInAlpha(c.href)) } : n)) : all;
+  const noAlbums = useHidden("site.photos.albums");
+  const name = (label: string) => (noAlbums && label === "Photo Albums" ? "Photos" : label);
+  const nav = alpha
+    ? all.filter((n) => !hiddenInAlpha(n.href)).map((n) => ({ ...n, label: name(n.label), ...(n.children ? { children: n.children.filter((c) => !hiddenInAlpha(c.href)).map((c) => ({ ...c, label: name(c.label) })) } : {}) }))
+    : all;
   const [open, setOpen] = useState(false);
+  // Close the phone menu after each navigation.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";

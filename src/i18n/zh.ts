@@ -3937,4 +3937,7 @@ export const zh: Record<string, string> = {
   "Opening Fall {1}": "{1} 年秋季开放",
   "Tap a pin or a community to go there.": "点击图钉或社区即可前往。",
   "Book a tour": "预约参观",
+  // Alpha (demo control): the dining page's Dining Experience Director, without bookings.
+  "Simone oversees all three restaurants, and makes sure the service lives up to the cooking.": "Simone 负责三家餐厅，确保服务与菜品同样出色。",
+  "Celeste oversees all three restaurants. Once a month she trades the dining room for a demo kitchen and teaches residents a favorite recipe.": "Celeste 负责三家餐厅。每月一次，她会走进示范厨房，教居民做一道拿手菜。",
 };

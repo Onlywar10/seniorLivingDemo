@@ -7,7 +7,7 @@ import { communities, communitySlugs } from "@/data/communities";
 import { Logo, Dots } from "./Logo";
 import { Icon } from "./Icon";
 import { ModeSwitch } from "./demo/ModeSwitch";
-import { useDemoMode } from "./demo/DemoMode";
+import { useDemoMode, useHidden } from "./demo/DemoMode";
 import { hiddenInAlpha } from "@/data/alphaScope";
 
 const cols = [
@@ -20,8 +20,9 @@ export function Footer() {
   const { t } = useT();
   const { site, slug } = useCommunity();
   const sisters = communitySlugs.filter((c) => c !== slug);
-  // Alpha (demo control): no links to pages that wait for beta.
+  // Alpha (demo control): no links to pages that wait for beta, and with no albums feature "Photo Albums" is "Photos".
   const { alpha } = useDemoMode();
+  const noAlbums = useHidden("site.photos.albums");
   return (
     <footer className="footer">
       <Dots size={420} style={{ right: -120, top: -80, opacity: 0.16 }} />
@@ -50,7 +51,7 @@ export function Footer() {
               <ul>
                 {c.links.filter(([, href]) => !alpha || !hiddenInAlpha(href)).map(([label, href]) => (
                   <li key={href}>
-                    <Link href={href}>{t(label)}</Link>
+                    <Link href={href}>{t(noAlbums && label === "Photo Albums" ? "Photos" : label)}</Link>
                   </li>
                 ))}
               </ul>

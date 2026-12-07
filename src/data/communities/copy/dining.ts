@@ -14,6 +14,8 @@ export interface DiningCopy {
   happyLede: string;
   happyPhotos: [string, string][];
   teamLede: string;
+  /** Alpha (demo control): the Dining Experience Director's bio without booking lunches and private dinners. */
+  hostBioAlpha: string;
   mosaic: [string, string][];
   /** Restaurants that take lunch reservations, in order. */
   lunchVenues: string[];
@@ -37,6 +39,7 @@ export const diningCopy: Record<CommunitySlug, DiningCopy> = {
       ["/img/cocktail.jpg", "A cocktail on the bar at The Perch"],
     ],
     teamLede: "Our chefs plan every menu in-house, and residents have their say at Conversations with Chef in Millpond Café.",
+    hostBioAlpha: "Simone oversees all three restaurants, and makes sure the service lives up to the cooking.",
     mosaic: [
       ["dish-plated.jpg", "A plated entrée with seasonal vegetables"],
       ["dish-salmon.jpg", "Grilled salmon filet with lemon herb butter"],
@@ -66,6 +69,7 @@ export const diningCopy: Record<CommunitySlug, DiningCopy> = {
       ["/img/cocktail.jpg", "A cocktail on the bar at The Bistro"],
     ],
     teamLede: "Our chefs plan every menu in-house, and once a month our Dining Experience Director teaches residents a cooking class.",
+    hostBioAlpha: "Celeste oversees all three restaurants. Once a month she trades the dining room for a demo kitchen and teaches residents a favorite recipe.",
     mosaic: [
       ["dish-plated.jpg", "A plated entrée with seasonal vegetables"],
       ["dish-salmon.jpg", "Grilled salmon filet with lemon herb butter"],
