@@ -8,6 +8,7 @@ import { fmtRange, fmtTime, fromIso, longDate } from "@/lib/clock";
 import { Icon } from "@/components/Icon";
 import { downloadIcs, icsPlace } from "./ics";
 import { useT } from "@/i18n/client";
+import { useHidden } from "@/components/demo/DemoMode";
 
 /** A sign-up for a public event (an open house), kept on this device so the confirmation stays put. */
 export interface PublicSignup { name: string; phone: string; email: string; party: number }
@@ -39,6 +40,7 @@ export function EventDialog({ event, signup, todayIso, now, phone, phoneHref, on
   const c = useCommunity();
   const ref = useRef<HTMLDialogElement>(null);
   const [err, setErr] = useState("");
+  const noReservations = useHidden("site.events.reservations");
 
   useEffect(() => {
     const d = ref.current;
@@ -89,7 +91,15 @@ export function EventDialog({ event, signup, todayIso, now, phone, phoneHref, on
           </dl>
           {e.desc && <p className="cal-dialog-desc">{t(e.desc)}</p>}
 
-          {!past && kind === "family" && (
+          {/* Alpha (demo control): public events and family RSVPs wait for beta. One way to take part, for every event. */}
+          {!past && noReservations && (
+            <p className="cal-dialog-note">
+              <Icon name="users" />
+              <span>{t("Residents: sign up with the activities team. Families: ask from your weekly message.")}</span>
+            </p>
+          )}
+
+          {!past && !noReservations && kind === "family" && (
             <div className="cal-dialog-note">
               <Icon name="heart" />
               <div>
@@ -102,14 +112,14 @@ export function EventDialog({ event, signup, todayIso, now, phone, phoneHref, on
             </div>
           )}
 
-          {!past && kind === "resident" && (
+          {!past && !noReservations && kind === "resident" && (
             <p className="cal-dialog-note">
               <Icon name="users" />
               <span>{t("Residents: reply YES to the invite text, or sign up with the activities team. Families: reply to your text to ask for a seat; we check with your resident first.")}</span>
             </p>
           )}
 
-          {!past && kind === "public" && (
+          {!past && !noReservations && kind === "public" && (
             signup ? (
               <div className="success cal-dialog-ok" role="status">
                 <Icon name="check" />

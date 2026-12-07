@@ -8,6 +8,7 @@
 import { addDays, dayName, fmtRange, fmtTime, fromIso, iso, shortDate } from "@/lib/clock";
 import type { PlanStep } from "@/lib/eventPlan";
 import { Icon } from "../Icon";
+import { useHidden } from "../demo/DemoMode";
 import "./week.css";
 
 export interface WeekItem {
@@ -37,10 +38,13 @@ export function WeekPage({ brand, first, weekFrom, todayIso, nowMin = -1, items,
   const rest = shown.filter((x) => x.picked.length === 0);
   const going = shown.filter((x) => x.going).length;
   const dayLabel = (d: string) => (d === todayIso ? "Today" : dayName(fromIso(d)));
+  // Alpha (demo control): no seat limits or waitlists. Every activity can be signed up for and cancelled.
+  const noSeats = useHidden("week.seats");
 
   const card = (x: WeekItem, withDay: boolean) => {
-    const full = x.cap !== undefined && (x.taken ?? 0) >= x.cap && !x.going;
-    const seats = x.cap !== undefined ? Math.max(0, x.cap - (x.taken ?? 0)) : undefined;
+    const cap = noSeats ? undefined : x.cap;
+    const full = cap !== undefined && (x.taken ?? 0) >= cap && !x.going;
+    const seats = cap !== undefined ? Math.max(0, cap - (x.taken ?? 0)) : undefined;
     return (
       <li key={x.key} className={`wk-item${x.picked.length ? " is-pick" : ""}${x.going ? " is-going" : ""}${full ? " is-full" : ""}${x.isNew ? " is-new" : ""}`}>
         <details open={x.key === openKey || undefined}>
@@ -67,7 +71,7 @@ export function WeekPage({ brand, first, weekFrom, todayIso, nowMin = -1, items,
               </div>
             )}
             {x.picked.length > 0 && <p className="wk-why"><Icon name="star" /> Picked for you because you enjoy {x.picked.map((i) => i.toLowerCase()).join(" and ")}.</p>}
-            {x.cap !== undefined && <p className="wk-seats">{full ? `Full: all ${x.cap} seats are taken.` : x.going ? "Your seat is saved." : `${seats} of ${x.cap} seats left.`}</p>}
+            {cap !== undefined && <p className="wk-seats">{full ? `Full: all ${cap} seats are taken.` : x.going ? "Your seat is saved." : `${seats} of ${cap} seats left.`}</p>}
             {x.going ? (
               <div className="wk-act">
                 <span className="wk-done"><Icon name="check" /> You’re going</span>

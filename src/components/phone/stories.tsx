@@ -65,7 +65,8 @@ export function StaffHead({ title, sub }: { title: string; sub: string }) {
 
 /* ------------------------------------------------------------ 1. a family's phone */
 
-export function familyStory(slug: CommunitySlug): TourStep[] {
+/** `alpha` (the demo control): public events wait for beta, so the highlight and the digest don't promote one. */
+export function familyStory(slug: CommunitySlug, alpha = false): TourStep[] {
   const c = communities[slug];
   const { s, f, mom, me, link, party, photo } = family(slug);
   const { barbecue, outing } = keyEvents(slug);
@@ -77,7 +78,9 @@ export function familyStory(slug: CommunitySlug): TourStep[] {
   const others = s.photoPresets.filter((p) => p !== photo).slice(0, 2);
 
   const pub = publicPick(slug);
-  const weekly = `Hi ${me}, here’s the best of this week at ${name}: ${photo.title.toLowerCase()}. 📷\n\nComing up, open to everyone: ${pub.title}, ${enWhen(pub)}. Bring a friend! Details on our website:`;
+  const weekly = alpha
+    ? `Hi ${me}, here’s the best of this week at ${name}: ${photo.title.toLowerCase()}. 📷\n\nThe whole week, with the calendar and menus, comes in Sunday’s email.`
+    : `Hi ${me}, here’s the best of this week at ${name}: ${photo.title.toLowerCase()}. 📷\n\nComing up, open to everyone: ${pub.title}, ${enWhen(pub)}. Bring a friend! Details on our website:`;
   const reply = `Mom looks so happy! Can I bring my kids to the barbecue? They’re 6 and 9.`;
   const answer = `Of course, ${me}! Grandchildren are very welcome, and there are lawn games just for them. Reply with how many are coming and we’ll check with ${mom} first.`;
   const thread = (extra: { me?: boolean; text: ReactNode; time?: string }[], typing = false) => (
@@ -90,7 +93,7 @@ export function familyStory(slug: CommunitySlug): TourStep[] {
       color="#2e4d33"
       typing={typing}
       bubbles={[
-        { time: "Today 10:02 AM", text: weekly, img: photo.src, link: { title: pub.title, host: `${s.brand.domain}/calendar`, img: undefined } },
+        { time: "Today 10:02 AM", text: weekly, img: photo.src, link: alpha ? undefined : { title: pub.title, host: `${s.brand.domain}/calendar`, img: undefined } },
         ...extra,
       ]}
     />
@@ -178,7 +181,9 @@ export function familyStory(slug: CommunitySlug): TourStep[] {
     {
       label: "The digest, opened",
       time: "5:06",
-      caption: `The whole community’s week: photos, events open to everyone with a sign-up button, and the menu in ${venue.name}. Public news only, so it’s safe to forward. The same email goes to everyone on the list, each in their own language.`,
+      caption: alpha
+        ? `The whole community’s week: photos and the menu in ${venue.name}. Public news only, so it’s safe to forward. The same email goes to everyone on the list, each in their own language.`
+        : `The whole community’s week: photos, events open to everyone with a sign-up button, and the menu in ${venue.name}. Public news only, so it’s safe to forward. The same email goes to everyone on the list, each in their own language.`,
       screen: (
         <MailMessage from={name} address={`hello@${s.brand.domain}`} to={me} subject={`This week at ${name}`} time="5:00 PM">
           <div className="ph-em">
@@ -202,18 +207,22 @@ export function familyStory(slug: CommunitySlug): TourStep[] {
                 </span>
               </div>
             ))}
-            <p className="ph-em-h">Open to everyone</p>
-            <div className="ph-em-item">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/img/lobby.jpg" alt="" />
-              <span>
-                <b>{pub.title}</b>
-                <small>
-                  {enWhen(pub)} · {pub.room}
-                </small>
-              </span>
-            </div>
-            <span className="ph-em-btn">Sign up</span>
+            {!alpha && (
+              <>
+                <p className="ph-em-h">Open to everyone</p>
+                <div className="ph-em-item">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/img/lobby.jpg" alt="" />
+                  <span>
+                    <b>{pub.title}</b>
+                    <small>
+                      {enWhen(pub)} · {pub.room}
+                    </small>
+                  </span>
+                </div>
+                <span className="ph-em-btn">Sign up</span>
+              </>
+            )}
             <p className="ph-em-h">This week’s menu · {venue.name}</p>
             {menu.map(({ d, m }) => (
               <p className="ph-em-p phx-menu" key={iso(d)}>

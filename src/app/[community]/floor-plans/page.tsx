@@ -8,6 +8,7 @@ import { PageHero } from "@/components/PageHero";
 import { PlanBrowser } from "@/components/plans/PlanBrowser";
 import { money, type PlanKind } from "@/data/shared";
 import { getCommunity } from "@/lib/community-server";
+import { isAlpha } from "@/lib/demoMode";
 import { keyPeople } from "@/data/communities/copy/living";
 import { plansCopy } from "@/data/communities/copy/plans";
 import "@/components/plans/plans.css";
@@ -34,6 +35,9 @@ export default async function FloorPlansPage({ searchParams }: { searchParams: P
   const contact = keyPeople(c).relations;
   const who = contact && !contact.unnamed ? `${contact.name}, our ${contact.role}` : null;
   const availableNow = plans.reduce((s, p) => s + p.available, 0);
+  // Alpha (demo control): plans and starting prices only. No live availability count or alerts, and no planning tools
+  // (the care assessment, cost comparison and guides wait for beta).
+  const alpha = await isAlpha();
 
   return (
     <>
@@ -57,9 +61,11 @@ export default async function FloorPlansPage({ searchParams }: { searchParams: P
             <Icon name="phone" /> {site.phone}
           </a>
         </div>
-        <p className="fp-hero-note">
-          <span className="fp-live-dot" aria-hidden="true" /> {availableNow}{t(" apartments available now")}
-        </p>
+        {!alpha && (
+          <p className="fp-hero-note">
+            <span className="fp-live-dot" aria-hidden="true" /> {availableNow}{t(" apartments available now")}
+          </p>
+        )}
       </PageHero>
 
       {/* Pricing summary */}
@@ -147,9 +153,11 @@ export default async function FloorPlansPage({ searchParams }: { searchParams: P
               <h3>{t("No second-person fee")}</h3>
               <p>{t("Couples share one monthly rent. Compared with communities that charge for a second person, that’s about ")}{money(pricing.secondPersonSaving)}{t(" a year back in your pocket.")}</p>
             </div>
-            <Link href="/cost-comparison" className="btn btn-light">
-              {t("Compare your costs ")}<Icon name="arrow" />
-            </Link>
+            {!alpha && (
+              <Link href="/cost-comparison" className="btn btn-light">
+                {t("Compare your costs ")}<Icon name="arrow" />
+              </Link>
+            )}
           </div>
         </div>
       </section>
@@ -163,7 +171,7 @@ export default async function FloorPlansPage({ searchParams }: { searchParams: P
               <h2 id="fp-plans-h">
                 {t("Choose a plan, then ")}<em>{t("step inside")}</em>
               </h2>
-              <p>{t("Every plan has a virtual tour. If the one you love is on the waitlist, we’ll let you know the moment it opens up.")}</p>
+              <p>{t(alpha ? "Every plan has a virtual tour." : "Every plan has a virtual tour. If the one you love is on the waitlist, we’ll let you know the moment it opens up.")}</p>
             </div>
           </div>
           <PlanBrowser plans={plans} initialKind={initialKind} />
@@ -219,42 +227,44 @@ export default async function FloorPlansPage({ searchParams }: { searchParams: P
       </section>
 
       {/* Planning tools */}
-      <section className="sec-tight tone-cream">
-        <div className="wrap">
-          <div className="fp-tools">
-            <Link href="/care-assessment" className="fp-tool">
-              <span className="fp-tool-ic">
-                <Icon name="heart" />
-              </span>
-              <span>
-                <b>{t("Care Assessment")}</b>
-                <span>{t("Ten friendly questions to find the right fit, in about three minutes.")}</span>
-              </span>
-              <Icon name="arrow" />
-            </Link>
-            <Link href="/cost-comparison" className="fp-tool">
-              <span className="fp-tool-ic">
-                <Icon name="chart" />
-              </span>
-              <span>
-                <b>{t("Cost Comparison")}</b>
-                <span>{t("See what staying at home really costs, line by line.")}</span>
-              </span>
-              <Icon name="arrow" />
-            </Link>
-            <Link href="/guides" className="fp-tool">
-              <span className="fp-tool-ic">
-                <Icon name="doc" />
-              </span>
-              <span>
-                <b>{t("Senior Living Guides")}</b>
-                <span>{t(copy.guidesBlurb)}</span>
-              </span>
-              <Icon name="arrow" />
-            </Link>
+      {!alpha && (
+        <section className="sec-tight tone-cream">
+          <div className="wrap">
+            <div className="fp-tools">
+              <Link href="/care-assessment" className="fp-tool">
+                <span className="fp-tool-ic">
+                  <Icon name="heart" />
+                </span>
+                <span>
+                  <b>{t("Care Assessment")}</b>
+                  <span>{t("Ten friendly questions to find the right fit, in about three minutes.")}</span>
+                </span>
+                <Icon name="arrow" />
+              </Link>
+              <Link href="/cost-comparison" className="fp-tool">
+                <span className="fp-tool-ic">
+                  <Icon name="chart" />
+                </span>
+                <span>
+                  <b>{t("Cost Comparison")}</b>
+                  <span>{t("See what staying at home really costs, line by line.")}</span>
+                </span>
+                <Icon name="arrow" />
+              </Link>
+              <Link href="/guides" className="fp-tool">
+                <span className="fp-tool-ic">
+                  <Icon name="doc" />
+                </span>
+                <span>
+                  <b>{t("Senior Living Guides")}</b>
+                  <span>{t(copy.guidesBlurb)}</span>
+                </span>
+                <Icon name="arrow" />
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* CTA */}
       <section className="sec-tight tone-green fp-cta">

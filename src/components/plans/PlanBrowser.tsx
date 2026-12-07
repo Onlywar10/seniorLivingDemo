@@ -10,6 +10,7 @@ import { money, planKindLabel, type Plan, type PlanKind } from "@/data/shared";
 import { FloorPlan } from "./FloorPlan";
 import { AlertSignup } from "./AlertSignup";
 import { availability, bathLabel, bedLabel } from "./data";
+import { useHidden } from "@/components/demo/DemoMode";
 
 type KindFilter = "all" | PlanKind;
 type BedFilter = "any" | "0" | "1" | "2";
@@ -35,6 +36,9 @@ export function PlanBrowser({ plans, initialKind = "all" }: { plans: Plan[]; ini
   const [kind, setKind] = useState<KindFilter>(initialKind);
   const [beds, setBeds] = useState<BedFilter>("any");
   const [openOnly, setOpenOnly] = useState(false);
+  // Alpha (demo control): plans and starting prices only, no live availability counts and no availability alerts.
+  const noCounts = useHidden("site.plans.availability");
+  const noAlerts = useHidden("site.plans.alertSignup");
 
   const shown = useMemo(
     () =>
@@ -65,15 +69,19 @@ export function PlanBrowser({ plans, initialKind = "all" }: { plans: Plan[]; ini
             </button>
           ))}
         </div>
-        <label className="check fp-openonly">
-          <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
-          <span>{t("Available now only")}</span>
-        </label>
+        {!noCounts && (
+          <label className="check fp-openonly">
+            <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+            <span>{t("Available now only")}</span>
+          </label>
+        )}
       </div>
       <p className="fp-count" aria-live="polite">
         {shown.length === 0
           ? t(`No floor plans match. Try another size, or ask ${contact ?? "us"} about the waitlist.`)
-          : t(`${shown.length} floor plan${shown.length === 1 ? "" : "s"} · ${openCount} apartment${openCount === 1 ? "" : "s"} available now`)}
+          : noCounts
+            ? t(`${shown.length} floor plan${shown.length === 1 ? "" : "s"}`)
+            : t(`${shown.length} floor plan${shown.length === 1 ? "" : "s"} · ${openCount} apartment${openCount === 1 ? "" : "s"} available now`)}
       </p>
 
       <ul className="fp-grid">
@@ -83,10 +91,12 @@ export function PlanBrowser({ plans, initialKind = "all" }: { plans: Plan[]; ini
             <li key={p.code} className={`fp-card fp-k-${p.kind}`}>
               <div className="fp-card-top">
                 <span className={`fp-kind fp-kind-${p.kind}`}>{t(planKindLabel[p.kind])}</span>
-                <span className={`fp-badge fp-badge-${a.tone}`}>
-                  <span className="fp-badge-dot" aria-hidden="true" />
-                  {t(a.text)}
-                </span>
+                {!noCounts && (
+                  <span className={`fp-badge fp-badge-${a.tone}`}>
+                    <span className="fp-badge-dot" aria-hidden="true" />
+                    {t(a.text)}
+                  </span>
+                )}
               </div>
               <Link href={`/floor-plans/${p.code}`} className="fp-card-plan" aria-label={`${p.code} ${t(p.name)}: ${t("floor plan and virtual tour")}`}>
                 <FloorPlan plan={p} t={t} />
@@ -124,7 +134,7 @@ export function PlanBrowser({ plans, initialKind = "all" }: { plans: Plan[]; ini
                     {t("Details ")}<Icon name="arrow" />
                   </Link>
                 </div>
-                <AlertSignup code={p.code} />
+                {!noAlerts && <AlertSignup code={p.code} />}
               </div>
             </li>
           );

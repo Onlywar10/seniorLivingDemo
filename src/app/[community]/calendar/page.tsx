@@ -11,6 +11,7 @@ import { calendarCopy } from "@/data/communities/copy/events";
 import { getCommunity } from "@/lib/community-server";
 import { addDays, dayName, fmtTime, fromIso, iso, longDate, monthGrid, monthLabel, nowMinutes, shortDate, sundayOf, today } from "@/lib/clock";
 import "@/components/calendar/calendar.css";
+import { isAlpha } from "@/lib/demoMode";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -34,9 +35,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
   const eventsOn = c.eventsOn;
   const t = today();
   const todayIso = iso(t);
-  const lantern = sp.view === "lantern" || sp.lantern === "1";
+  const askedLantern = sp.view === "lantern" || sp.lantern === "1";
+  // Alpha (demo control): no Lantern view; Lantern stays a category, so an old Lantern link opens on that category.
+  const alpha = await isAlpha();
+  const lantern = !alpha && askedLantern;
   // A category to open on (?cat=trips), so pages that preview one kind of event link straight to it.
-  const cat = sp.cat && sp.cat in cats ? (sp.cat as Cat) : undefined;
+  const cat = sp.cat && sp.cat in cats ? (sp.cat as Cat) : alpha && askedLantern ? "lantern" : undefined;
   const view: CalView = sp.view === "today" || sp.view === "day" ? "today" : sp.view === "month" ? "month" : "week";
 
   // Anchor date, kept within a year either side of today.
@@ -195,7 +199,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
             <div>
               <Icon name="check" />
               <h3>{tr("How sign-up works")}</h3>
-              <p>{tr("Residents reply YES to an invite or reminder text, or text the community to book. The front desk and the activities team can sign you up too. Families reply to their text or email to RSVP or ask for a seat (or tap the link in it). We check with their resident first, then confirm. Events open to the public, like an open house, take sign-ups right here: just open the event.")}</p>
+              <p>{alpha ? tr("Residents: sign up with the activities team. Families: ask from your weekly message.") : tr("Residents reply YES to an invite or reminder text, or text the community to book. The front desk and the activities team can sign you up too. Families reply to their text or email to RSVP or ask for a seat (or tap the link in it). We check with their resident first, then confirm. Events open to the public, like an open house, take sign-ups right here: just open the event.")}</p>
             </div>
             {meeting && (
               <div>
@@ -213,7 +217,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
               </p>
             </div>
           </div>
-          {!lantern && (
+          {!lantern && !alpha && (
             <p className="cal-lantern-link">
               <Link className="link-arrow" href="/calendar?view=lantern">
                 {tr("See the Lantern Memory Care calendar ")}<Icon name="arrow" />

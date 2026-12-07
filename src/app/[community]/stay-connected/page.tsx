@@ -11,6 +11,7 @@ import { addDays, dayName, dow, fmtTime, fromIso, iso, shortDate, today } from "
 import { StayConnectedForm, type PreviewItem } from "@/components/info/StayConnected";
 import "@/components/info/info.css";
 import { getT } from "@/i18n/server";
+import { isAlpha } from "@/lib/demoMode";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -68,6 +69,9 @@ export default async function StayConnectedPage() {
   const { site } = c;
   const domain = site.email.split("@")[1];
   const wk = sampleWeek(c);
+  // Alpha (demo control): family RSVPs and personal invites wait for beta, and there are no topics to choose.
+  const alpha = await isAlpha();
+  const get = alpha ? outcomes.filter((o) => o.title !== "Join your loved one at an event") : outcomes;
   const album = c.stories.find((s) => /pumpkin/i.test(s.slug))?.photo ?? "/img/pumpkins.jpg";
   return (
     <>
@@ -99,10 +103,10 @@ export default async function StayConnectedPage() {
         <div className="wrap">
           <div className="sec-head">
             <p className="eyebrow">{t("What you’ll get")}</p>
-            <h2 id="sc-get-h">{t("Four things, ")}<em>{t("by text and email")}</em></h2>
+            <h2 id="sc-get-h">{t(get.length === 4 ? "Four things, " : "Three things, ")}<em>{t("by text and email")}</em></h2>
           </div>
           <ol className="sc-out">
-            {outcomes.map((o, i) => (
+            {get.map((o, i) => (
               <li key={o.title}>
                 <span className="sc-out-n" aria-hidden="true">{i + 1}</span>
                 <span className="sc-perk-ico"><Icon name={o.icon} /></span>
@@ -127,7 +131,7 @@ export default async function StayConnectedPage() {
               <ol>
                 <li>{t("A welcome message arrives, and community news starts that week.")}</li>
                 <li>{t("If you gave your resident’s name, our team checks with your resident before anything personal is shared.")}</li>
-                <li>{t("Once they agree, their week joins your Sunday email, and you can RSVP to family events.")}</li>
+                <li>{t(alpha ? "Once they agree, their week joins your Sunday email." : "Once they agree, their week joins your Sunday email, and you can RSVP to family events.")}</li>
               </ol>
               <p className="small muted">{t("No resident’s name? You get community news only. You can add it later by calling the front desk.")}</p>
             </div>
@@ -201,7 +205,7 @@ export default async function StayConnectedPage() {
                       </li>
                     ))}
                   </ul>
-                  {wk.invites.length > 0 && (
+                  {!alpha && wk.invites.length > 0 && (
                     <>
                       <p>{t("You might enjoy:")}</p>
                       <ul>

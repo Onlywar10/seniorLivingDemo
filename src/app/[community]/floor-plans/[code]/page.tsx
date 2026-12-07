@@ -11,6 +11,8 @@ import { VirtualTour } from "@/components/plans/VirtualTour";
 import { availability, bathLabel, bedLabel, findPlan, interestFor, tourStops, wrapBalcony } from "@/components/plans/data";
 import { money, planKindLabel } from "@/data/shared";
 import { getCommunity } from "@/lib/community-server";
+import { isAlpha } from "@/lib/demoMode";
+import { hiddenInAlpha } from "@/data/alphaScope";
 import { firstName, keyPeople } from "@/data/communities/copy/living";
 import { plansCopy, tourPlace } from "@/data/communities/copy/plans";
 import "@/components/plans/plans.css";
@@ -47,6 +49,8 @@ export default async function PlanPage({ params }: { params: Promise<{ code: str
   const a = availability(p);
   const others = [...plans.filter((o) => o.code !== p.code && o.kind === p.kind), ...plans.filter((o) => o.kind !== p.kind)].slice(0, 4);
   const tourHref = `/tour?interest=${interestFor[p.kind]}&plan=${p.code}`;
+  // Alpha (demo control): plans and starting prices only. No live availability, no alert list, no planning tools.
+  const alpha = await isAlpha();
 
   return (
     <>
@@ -164,19 +168,28 @@ export default async function PlanPage({ params }: { params: Promise<{ code: str
 
           <aside className="fpd-side">
             <div className="fpd-card">
-              <p className="eyebrow">{t("Availability")}</p>
-              <p className="fpd-avail">
-                <span className={`fp-badge fp-badge-${a.tone}`}>
-                  <span className="fp-badge-dot" aria-hidden="true" />
-                  {t(a.text)}
-                </span>
-              </p>
-              <p className="small muted">
-                {p.available > 0
-                  ? t(`Open now and ready to reserve. Join the alert list and we’ll tell you if another ${p.code} opens up.`)
-                  : t(`We’ll let you know the moment an ${p.code} opens up. There’s no obligation.`)}
-              </p>
-              <AlertSignup code={p.code} open />
+              {alpha ? (
+                <>
+                  <p className="eyebrow">{t("Availability")}</p>
+                  <p className="small muted">{t(`Ask us which ${p.code} apartments are open, or come and see one.`)}</p>
+                </>
+              ) : (
+                <>
+                  <p className="eyebrow">{t("Availability")}</p>
+                  <p className="fpd-avail">
+                    <span className={`fp-badge fp-badge-${a.tone}`}>
+                      <span className="fp-badge-dot" aria-hidden="true" />
+                      {t(a.text)}
+                    </span>
+                  </p>
+                  <p className="small muted">
+                    {p.available > 0
+                      ? t(`Open now and ready to reserve. Join the alert list and we’ll tell you if another ${p.code} opens up.`)
+                      : t(`We’ll let you know the moment an ${p.code} opens up. There’s no obligation.`)}
+                  </p>
+                  <AlertSignup code={p.code} open />
+                </>
+              )}
               <div className="fpd-actions">
                 <Link href={tourHref} className="btn">
                   <Icon name="calendar" /> {t("Schedule a Tour")}
@@ -195,12 +208,16 @@ export default async function PlanPage({ params }: { params: Promise<{ code: str
               <Link href={kindHref[p.kind]} className="link-arrow">
                 {t(`About ${living[p.kind].name} `)}<Icon name="arrow" />
               </Link>
-              <Link href="/care-assessment" className="link-arrow">
-                {t("Take the Care Assessment ")}<Icon name="arrow" />
-              </Link>
-              <Link href="/cost-comparison" className="link-arrow">
-                {t("Compare costs with staying at home ")}<Icon name="arrow" />
-              </Link>
+              {!(alpha && hiddenInAlpha("/care-assessment")) && (
+                <Link href="/care-assessment" className="link-arrow">
+                  {t("Take the Care Assessment ")}<Icon name="arrow" />
+                </Link>
+              )}
+              {!(alpha && hiddenInAlpha("/cost-comparison")) && (
+                <Link href="/cost-comparison" className="link-arrow">
+                  {t("Compare costs with staying at home ")}<Icon name="arrow" />
+                </Link>
+              )}
             </div>
           </aside>
         </div>
@@ -233,10 +250,12 @@ export default async function PlanPage({ params }: { params: Promise<{ code: str
                         {o.sqft ? t(` · ${o.sqft.toLocaleString("en-US")} sq ft`) : ""}
                       </span>
                       <span className="fpd-other-p">{t(o.from ? `From ${money(o.from)}` : "Price on request")}</span>
-                      <span className={`fp-badge fp-badge-${oa.tone}`}>
-                        <span className="fp-badge-dot" aria-hidden="true" />
-                        {t(oa.text)}
-                      </span>
+                      {!alpha && (
+                        <span className={`fp-badge fp-badge-${oa.tone}`}>
+                          <span className="fp-badge-dot" aria-hidden="true" />
+                          {t(oa.text)}
+                        </span>
+                      )}
                     </span>
                   </Link>
                 </li>

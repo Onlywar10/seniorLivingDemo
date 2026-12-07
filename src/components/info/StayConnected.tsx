@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useT } from "@/i18n/client";
 import { useCommunity } from "@/lib/community";
 import { SmsConsent } from "./bits";
+import { useHidden } from "@/components/demo/DemoMode";
 
 export interface PreviewItem { wd: number; md: string; time: string; title: string }
 
@@ -88,15 +89,19 @@ export function StayConnectedForm({ preview }: { preview: PreviewItem[] }) {
   // The digest language starts as the page language; the visitor can pick any of the six.
   const [lang, setLang] = useState<LangKey>(pageLang);
   const [channel, setChannel] = useState<"text" | "email" | "both">("text");
-  const [picked, setPicked] = useState<string[]>(["news", "alerts", "week", "invites"]);
+  const [chosen, setPicked] = useState<string[]>(["news", "alerts", "week", "invites"]);
+  // Alpha (demo control): language, channel and community only. No topics to choose: everyone gets community news
+  // and alerts, and their resident's week once the resident agrees.
+  const noTopics = useHidden("site.stayConnected.topics");
+  const picked = noTopics ? ["news", "alerts"] : chosen;
   const [resident, setResident] = useState("");
   const [sms, setSms] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState<null | { name: string; resident: boolean }>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const wantsText = channel !== "email";
-  // Anything beyond community news is about one resident, so their name is needed for it.
-  const needsResident = picked.some((k) => k !== "news");
+  // Anything beyond community news is about one resident, so their name is needed for it (alpha: always optional).
+  const needsResident = !noTopics && picked.some((k) => k !== "news");
   const resRef = useRef<HTMLInputElement>(null);
 
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
@@ -232,20 +237,22 @@ export function StayConnectedForm({ preview }: { preview: PreviewItem[] }) {
         </div>
       </fieldset>
 
-      <fieldset className="sc-block">
-        <legend>{t("What would you like?")}</legend>
-        <div className="sc-topics">
-          {topics.map((x) => (
-            <label key={x.key} className={`sc-topic ${picked.includes(x.key) ? "on" : ""}`}>
-              <input type="checkbox" checked={picked.includes(x.key)} onChange={() => toggle(x.key)} />
-              <span>
-                <b>{t(x.label)}</b>
-                <small>{t(x.note)}</small>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {!noTopics && (
+        <fieldset className="sc-block">
+          <legend>{t("What would you like?")}</legend>
+          <div className="sc-topics">
+            {topics.map((x) => (
+              <label key={x.key} className={`sc-topic ${picked.includes(x.key) ? "on" : ""}`}>
+                <input type="checkbox" checked={picked.includes(x.key)} onChange={() => toggle(x.key)} />
+                <span>
+                  <b>{t(x.label)}</b>
+                  <small>{t(x.note)}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset className="sc-block">
         <legend>{t("About you")}</legend>

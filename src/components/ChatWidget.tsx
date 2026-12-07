@@ -6,6 +6,8 @@ import { useCommunity } from "@/lib/community";
 import { useT } from "@/i18n/client";
 import { htmlLang } from "@/i18n/config";
 import { Icon } from "./Icon";
+import { useDemoMode } from "./demo/DemoMode";
+import { hiddenInAlpha } from "@/data/alphaScope";
 import { OPEN_CHAT } from "./VisitBand";
 import { answer, callbackName, hello, starters, officeOpen, langOf, type Answer, type Lang } from "./chat/answers";
 import "./chat/chat.css";
@@ -222,6 +224,9 @@ export function ChatWidget() {
 function Bubble({ a, onNav }: { a: Answer; onNav: () => void }) {
   // Answer links are bare site paths; keep the visitor in the page's language whatever language the answer is in.
   const { href } = useT();
+  // Alpha (demo control): an answer never links to a page that waits for beta (the care assessment, say).
+  const { alpha } = useDemoMode();
+  const cta = a.cta && alpha && hiddenInAlpha(a.cta.href) ? undefined : a.cta;
   return (
     <>
       <p>{a.text}</p>
@@ -245,19 +250,19 @@ function Bubble({ a, onNav }: { a: Answer; onNav: () => void }) {
       )}
       {a.after && <p className="chat-after">{a.after}</p>}
       {a.lead && <LeadForm lang={a.lang} />}
-      {(a.cta || a.source || a.call) && (
+      {(cta || a.source || a.call) && (
         <div className="chat-links">
           {a.call && (
             <a className="chat-cta" href={a.call.tel}>
               <Icon name="phone" /> {a.call.label}
             </a>
           )}
-          {a.cta && (
-            <NextLink className="chat-cta" href={href(a.cta.href)} onClick={onNav}>
-              {a.cta.label} <Icon name="arrow" />
+          {cta && (
+            <NextLink className="chat-cta" href={href(cta.href)} onClick={onNav}>
+              {cta.label} <Icon name="arrow" />
             </NextLink>
           )}
-          {a.source && a.source.href !== a.cta?.href && (
+          {a.source && a.source.href !== cta?.href && !(alpha && hiddenInAlpha(a.source.href)) && (
             <NextLink className="chat-src" href={href(a.source.href)} onClick={onNav}>
               <Icon name="doc" /> {a.source.label}
             </NextLink>

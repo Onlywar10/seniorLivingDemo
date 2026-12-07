@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import "@/components/brand/brand.css";
 import "@/components/info/info.css";
 import { getCommunity } from "@/lib/community-server";
+import { isAlpha } from "@/lib/demoMode";
 import { eventsCopy } from "@/data/communities/copy/events";
 import { galleries } from "@/data/staff/website";
 import { getStaffData } from "@/data/staff";
@@ -38,6 +39,35 @@ export default async function PhotosPage() {
     meta: `${g.when} · ${g.photos} photos`,
   }));
   const favorites = eventsCopy[c.slug].gallery;
+  // Alpha (demo control): plain galleries (Catapult's, fed by approved photo posts). No albums: no album per event,
+  // no photo counts, and no "new album" messages.
+  if (await isAlpha()) {
+    return (
+      <>
+        <PageHero crumbs={[["Photos", "/photos"]]} eyebrow="Photos" title={<>{t("Life ")}<em>{t("in pictures")}</em></>} lede="Photos from events and everyday life, added by our team.">
+          <div className="btn-row">
+            <Link className="btn" href="/calendar">
+              <Icon name="calendar" /> {t("What’s coming up")}
+            </Link>
+          </div>
+        </PageHero>
+        <section className="sec tone-white" aria-labelledby="ph-recent-h">
+          <div className="wrap">
+            <div className="sec-head">
+              <h2 id="ph-recent-h">{t("Recent ")}<em>{t("photos")}</em></h2>
+            </div>
+            <Gallery items={[...items.map((x) => ({ src: x.src, alt: x.alt, title: x.title })), ...favorites]} />
+            <p className="ph-privacy">
+              <Icon name="lock" />
+              <span>{t("We never name residents in our photos, and only residents who have agreed to photos appear.")}</span>
+            </p>
+          </div>
+        </section>
+        <TourBand photo="/img/friends-laugh.jpg" title={<>{t("See it for ")}<em>{t("yourself.")}</em></>} text="Come for a tour and lunch, and meet the people in these photos." />
+        <VisitBand />
+      </>
+    );
+  }
   return (
     <>
       <PageHero

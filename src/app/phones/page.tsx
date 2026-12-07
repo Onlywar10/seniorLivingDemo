@@ -4,6 +4,7 @@ import { FlowBoard } from "@/components/flows/FlowBoard";
 import { PhonesKeys } from "@/components/phone/PhonesKeys";
 import { ModeSwitch } from "@/components/demo/ModeSwitch";
 import { communities, isCommunity } from "@/data/communities";
+import { isAlpha } from "@/lib/demoMode";
 
 export const metadata: Metadata = {
   title: { absolute: "Messages by audience" },
@@ -24,7 +25,8 @@ export default async function PhonesPage({ searchParams }: { searchParams: Promi
       <div style={{ position: "fixed", top: 12, right: 12, zIndex: 50 }}>
         <ModeSwitch />
       </div>
-      <FlowBoard bands={buildBands(slug)} community={communities[slug].site.name} />
+      {/* Alpha (demo control): only the digest, reminders and alerts, and what else the alpha ships. */}
+      <FlowBoard bands={buildBands(slug, { alpha: await isAlpha() })} community={communities[slug].site.name} />
     </main>
   );
 }

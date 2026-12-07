@@ -6,6 +6,7 @@ import { getT } from "@/i18n/server";
 import "@/components/brand/brand.css";
 import { money } from "@/data/shared";
 import { getCommunity } from "@/lib/community-server";
+import { isAlpha } from "@/lib/demoMode";
 import { firstName, keyPeople, livingCopy, phoneWithExt } from "@/data/communities/copy/living";
 import { PageHero } from "@/components/PageHero";
 import { Icon } from "@/components/Icon";
@@ -30,6 +31,8 @@ const services: { icon: "doc" | "heart" | "users" | "phone" | "check" | "home"; 
 ];
 
 export default async function AssistedLiving() {
+  // Alpha (demo control): the care assessment and cost comparison wait for beta, so no links to them.
+  const alpha = await isAlpha();
   const { t } = await getT();
   const c = await getCommunity();
   const { living, plans, pricing, site } = c;
@@ -57,9 +60,15 @@ export default async function AssistedLiving() {
         ]}
       >
         <div className="btn-row">
-          <Link className="btn" href="/care-assessment">
-            {t("Start a care assessment")}
-          </Link>
+          {alpha ? (
+            <Link className="btn" href="/tour">
+              {t("Schedule a Tour")}
+            </Link>
+          ) : (
+            <Link className="btn" href="/care-assessment">
+              {t("Start a care assessment")}
+            </Link>
+          )}
           <a className="btn btn-ghost" href={site.phoneHref}>
             <Icon name="phone" /> {site.phone}
           </a>
@@ -143,9 +152,11 @@ export default async function AssistedLiving() {
               ))}
             </dl>
             <div className="btn-row">
-              <Link className="btn btn-green" href="/care-assessment">
-                {t("Start a care assessment")}
-              </Link>
+              {!alpha && (
+                <Link className="btn btn-green" href="/care-assessment">
+                  {t("Start a care assessment")}
+                </Link>
+              )}
               <Link className="btn btn-ghost" href="/floor-plans">
                 {t("Floor plans")}
               </Link>

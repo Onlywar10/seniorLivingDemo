@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import Link from "@/i18n/Link";
 import { getT } from "@/i18n/server";
 import { getCommunity } from "@/lib/community-server";
+import { isAlpha } from "@/lib/demoMode";
 import { cats, isLantern, money, tagLabels, type CalEvent, type Tag } from "@/data/shared";
 import { diningCopy } from "@/data/communities/copy/dining";
 import { homeCopy } from "@/data/communities/copy/home";
@@ -45,6 +46,8 @@ const catStyle = (e: CalEvent) => ({ "--cat": cats[e.cat].color }) as CSSPropert
 const hourLabel = (h: number) => fmtTime(h * 60).replace(":00", "");
 
 export default async function CommunityToday() {
+  // Alpha (demo control): booking lunch from the website waits for beta.
+  const alpha = await isAlpha();
   const { t } = await getT();
   const c = await getCommunity();
   const { site, venues, living, pricing } = c;
@@ -366,9 +369,11 @@ export default async function CommunityToday() {
             <p className="cc-lunch-lede">{t(tourLine)}</p>
             <div className="btn-row">
               {tourButton()}
-              <Link className="btn btn-ghost btn-lg" href="/dining#lunch">
-                {t("Reserve lunch")}
-              </Link>
+              {!alpha && (
+                <Link className="btn btn-ghost btn-lg" href="/dining#lunch">
+                  {t("Reserve lunch")}
+                </Link>
+              )}
             </div>
             <p className="cc-call">
               <a href={site.phoneHref}>

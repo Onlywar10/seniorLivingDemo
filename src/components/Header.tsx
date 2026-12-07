@@ -7,11 +7,16 @@ import { useT } from "@/i18n/client";
 import { useCommunity, useCommunityPath } from "@/lib/community";
 import { Logo } from "./Logo";
 import { Icon } from "./Icon";
+import { useDemoMode } from "./demo/DemoMode";
+import { hiddenInAlpha } from "@/data/alphaScope";
 
 export function Header() {
   const path = useCommunityPath();
   const { t } = useT();
-  const { nav, site } = useCommunity();
+  const { nav: all, site } = useCommunity();
+  // Alpha (demo control): pages that wait for beta (care assessment, cost comparison, guides) leave the menu.
+  const { alpha } = useDemoMode();
+  const nav = alpha ? all.filter((n) => !hiddenInAlpha(n.href)).map((n) => (n.children ? { ...n, children: n.children.filter((c) => !hiddenInAlpha(c.href)) } : n)) : all;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {

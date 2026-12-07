@@ -8,6 +8,7 @@ import { useCommunity } from "@/lib/community";
 import { dayName, fmtRange, fromIso, nowMinutes, shortDate } from "@/lib/clock";
 import { Icon } from "@/components/Icon";
 import { EventDialog, type PublicSignup } from "./EventDialog";
+import { useHidden } from "@/components/demo/DemoMode";
 import { downloadIcs, icsPlace } from "./ics";
 
 export type CalView = "today" | "week" | "month";
@@ -33,6 +34,8 @@ export function CalendarApp({ view, lantern, initialCats = [], todayIso, nowMin,
   const [active, setActive] = useState<Cat[]>(initialCats);
   const [now, setNow] = useState(nowMin);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Alpha (demo control): no Lantern view; Lantern stays one of the categories.
+  const noLanternView = useHidden("site.calendar.lanternView");
   const [signups, setSignups] = useState<Record<string, PublicSignup>>({});
   const [showPast, setShowPast] = useState(false);
 
@@ -143,7 +146,7 @@ export function CalendarApp({ view, lantern, initialCats = [], todayIso, nowMin,
         ))}
         {lantern ? (
           <Link className="cal-chip cal-chip-link" href={hrefs.all}>{t("Whole community calendar")}</Link>
-        ) : (
+        ) : noLanternView ? null : (
           <Link className="cal-chip cal-chip-link" href={hrefs.lantern}>{t("Lantern calendar")}</Link>
         )}
       </div>

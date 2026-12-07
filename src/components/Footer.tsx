@@ -6,6 +6,8 @@ import { useCommunity } from "@/lib/community";
 import { communities, communitySlugs } from "@/data/communities";
 import { Logo, Dots } from "./Logo";
 import { Icon } from "./Icon";
+import { useDemoMode } from "./demo/DemoMode";
+import { hiddenInAlpha } from "@/data/alphaScope";
 
 const cols = [
   { title: "Living Options", links: [["Independent Living", "/living/independent-living"], ["Assisted Living Services", "/living/assisted-living"], ["Lantern Memory Care", "/living/lantern-memory-care"], ["Floor Plans & Pricing", "/floor-plans"], ["Care Assessment", "/care-assessment"], ["Cost Comparison", "/cost-comparison"]] },
@@ -17,6 +19,8 @@ export function Footer() {
   const { t } = useT();
   const { site, slug } = useCommunity();
   const sisters = communitySlugs.filter((c) => c !== slug);
+  // Alpha (demo control): no links to pages that wait for beta.
+  const { alpha } = useDemoMode();
   return (
     <footer className="footer">
       <Dots size={420} style={{ right: -120, top: -80, opacity: 0.16 }} />
@@ -43,7 +47,7 @@ export function Footer() {
             <div key={c.title}>
               <h2>{t(c.title)}</h2>
               <ul>
-                {c.links.map(([label, href]) => (
+                {c.links.filter(([, href]) => !alpha || !hiddenInAlpha(href)).map(([label, href]) => (
                   <li key={href}>
                     <Link href={href}>{t(label)}</Link>
                   </li>

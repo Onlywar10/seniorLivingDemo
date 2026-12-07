@@ -9,6 +9,7 @@ import { cats, money, tagLabels, type CalEvent, type LivingKey } from "@/data/sh
 import { pillars } from "@/data/wrenhaven";
 import { homeCopy } from "@/data/communities/copy/home";
 import { getCommunity } from "@/lib/community-server";
+import { isAlpha } from "@/lib/demoMode";
 import { addDays, greeting, iso, longDate, nowMinutes, shortDate, fromIso, today } from "@/lib/clock";
 import { Icon } from "@/components/Icon";
 import { Dots } from "@/components/Logo";
@@ -30,6 +31,8 @@ const POUR = "Pour of the day: ";
 const awardIcons = ["star", "sparkle", "heart"] as const;
 
 export default async function Home() {
+  // Alpha (demo control): the care assessment and cost comparison wait for beta, so no links to them.
+  const alpha = await isAlpha();
   const { t } = await getT();
   const c = await getCommunity();
   const { site, living, pricing, venues, awards } = c;
@@ -331,9 +334,11 @@ export default async function Home() {
               <Link className="btn btn-green" href="/floor-plans">
                 {t("Floor plans & pricing")}
               </Link>
-              <Link className="btn btn-ghost" href="/cost-comparison">
-                {t("Compare your costs at home")}
-              </Link>
+              {!alpha && (
+                <Link className="btn btn-ghost" href="/cost-comparison">
+                  {t("Compare your costs at home")}
+                </Link>
+              )}
             </div>
           </div>
           <div className="hm-included">

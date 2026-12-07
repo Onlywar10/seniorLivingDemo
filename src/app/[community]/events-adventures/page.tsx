@@ -6,6 +6,7 @@ import { getT } from "@/i18n/server";
 import "@/components/brand/brand.css";
 import { eventsCopy } from "@/data/communities/copy/events";
 import { getCommunity } from "@/lib/community-server";
+import { isAlpha } from "@/lib/demoMode";
 import { dayName, fmtTime, fromIso, iso, monthName, shortDate, today } from "@/lib/clock";
 import { PageHero } from "@/components/PageHero";
 import { Icon } from "@/components/Icon";
@@ -39,6 +40,8 @@ export default async function EventsAdventures() {
     .flatMap((x) => x.events)
     .filter((e) => e.cat === "trips" && !/^Shopping/.test(e.title) && e.title !== "Lantern Outing")
     .slice(0, 10);
+  // Alpha (demo control): event sign-ups by text and family seat requests wait for beta.
+  const alpha = await isAlpha();
 
   return (
     <>
@@ -128,7 +131,7 @@ export default async function EventsAdventures() {
               <h2 id="br-trips-h">
                 {t("Upcoming ")}<em>{t("trips & outings")}</em>
               </h2>
-              <p>{t(first ? `Residents: reply YES to the invite text, or sign up with ${first} and the activities team. Families: reply to your text to ask for a seat; we check with your resident first.` : "Residents: reply YES to the invite text, or sign up with the activities team. Families: reply to your text to ask for a seat; we check with your resident first.")}</p>
+              <p>{alpha ? t("Residents: sign up with the activities team. Families: ask from your weekly message.") : t(first ? `Residents: reply YES to the invite text, or sign up with ${first} and the activities team. Families: reply to your text to ask for a seat; we check with your resident first.` : "Residents: reply YES to the invite text, or sign up with the activities team. Families: reply to your text to ask for a seat; we check with your resident first.")}</p>
             </div>
             <Link className="btn btn-green" href="/calendar?view=month&cat=trips">
               <Icon name="calendar" /> {t("All trips on the calendar")}

@@ -16,6 +16,41 @@ import { queue } from "@/data/staff/portal";
 import { familyEmails, prospectEmails, residentEmails, staffEmails, weekAheadFor } from "./emails";
 import { Mail, Paper, moreScreens } from "./screens";
 import type { Band, Frame, Preview, SceneKind, SiteAction } from "./types";
+import { hiddenInAlpha, type AlphaKey } from "@/data/alphaScope";
+
+/**
+ * Alpha (demo control): the flows that wait for beta, each with the entry in src/data/alphaScope.ts that hides it.
+ * What's left is the digest, reminders and alerts (emergencies included), plus what the alpha ships elsewhere: the
+ * website chat, tour booking, Your week, posting, family contacts, tours and the scorecard.
+ */
+const ALPHA_HIDDEN_FLOWS: Record<string, AlphaKey> = {
+  "f-joinin": "phones.rsvpStories", // the Family Barbecue RSVP
+  "p-open": "site.events.reservations", // signing up for the Open House & Lunch on the website
+  "p-wait": "site.plans.alertSignup", // waitlist alerts (run by hand in the pilot)
+  "r-signup": "week.seats", // limited places and the waitlist
+  "r-invite": "staff.calendar.invites",
+  "r-join": "phones.rsvpStories", // the resident's side of a family RSVP
+  "s-signups": "staff.calendar.requests", // family seat requests and RSVPs
+  "s-reply": "staff.messages.familyReplies",
+};
+
+/** Alpha: drop the beta flows, and any live page in a preview that alpha hides (Apartments, the surveys report). */
+function alphaCut(bands: Band[]): Band[] {
+  const keep = (f: Frame) => !(f.kind === "site" && hiddenInAlpha(f.path));
+  return bands.map((b) => ({
+    ...b,
+    flows: b.flows
+      .filter((f) => !ALPHA_HIDDEN_FLOWS[f.id])
+      .map((f) => ({
+        ...f,
+        steps: f.steps
+          .map((st) => (st.preview ? { ...st, preview: st.preview.frames.every(keep) ? st.preview : { frames: st.preview.frames.filter(keep) } } : st))
+          .map((st) => (st.preview && !st.preview.frames.length ? { ...st, preview: undefined } : st))
+          // A hand-off to a flow alpha hides goes nowhere.
+          .map((st) => (st.next && ALPHA_HIDDEN_FLOWS[st.next.flow] ? { ...st, next: undefined } : st)),
+      })),
+  }));
+}
 
 /* ---------------------------------------------------------------- timing: busier pictures and screens stay up longer */
 
@@ -68,7 +103,7 @@ const join = (...ps: Preview[]): Preview => ({ frames: ps.flatMap((p) => p.frame
 
 const th = (s: { brand: { short: string } }, name: string) => ({ name, sub: "Text message", initials: s.brand.short, color: "#2e4d33" });
 
-export function buildBands(slug: CommunitySlug): Band[] {
+export function buildBands(slug: CommunitySlug, { alpha = false }: { alpha?: boolean } = {}): Band[] {
   const c = communities[slug];
   const s = getStaffData(slug);
   const name = c.site.name;
@@ -292,7 +327,7 @@ export function buildBands(slug: CommunitySlug): Band[] {
     { do: "scroll", sel: "article p, main p", n: 2 },
     { do: "wait", ms: 1200 },
   ]);
-  const famSteps = familyStory(slug);
+  const famSteps = familyStory(slug, alpha);
   const proSteps = prospectStory(slug);
   const staffSteps = staffStory(slug);
   const pick = (steps: TourStep[], ...i: number[]) => phones(...i.map((n) => steps[n]));
@@ -556,7 +591,7 @@ export function buildBands(slug: CommunitySlug): Band[] {
   const re = residentEmails(slug);
   const se = staffEmails(slug);
   const R = first(x.resident);
-  return timed([
+  const bands: Band[] = [
     {
       key: "family",
       label: "Families",
@@ -833,5 +868,6 @@ export function buildBands(slug: CommunitySlug): Band[] {
         },
       ],
     },
-  ]);
+  ];
+  return timed(alpha ? alphaCut(bands) : bands);
 }
