@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 import { useDemoMode } from "./demo/DemoMode";
 import { hiddenInAlpha } from "@/data/alphaScope";
 import { OPEN_CHAT } from "./VisitBand";
-import { answer, callbackName, hello, starters, officeOpen, langOf, type Answer, type Lang } from "./chat/answers";
+import { alphaSignup, answer, callbackName, hello, starters, officeOpen, langOf, type Answer, type Lang } from "./chat/answers";
 import "./chat/chat.css";
 
 type Msg = { id: number; who: "me"; text: string } | { id: number; who: "us"; a: Answer } | { id: number; who: "typing" };
@@ -223,11 +223,13 @@ export function ChatWidget() {
   );
 }
 
-function Bubble({ a, onNav }: { a: Answer; onNav: () => void }) {
+function Bubble({ a: raw, onNav }: { a: Answer; onNav: () => void }) {
   // Answer links are bare site paths; keep the visitor in the page's language whatever language the answer is in.
   const { href } = useT();
   // Alpha (demo control): an answer never links to a page that waits for beta (the care assessment, say).
   const { alpha } = useDemoMode();
+  // Alpha: the sign-up line names no invite texts or seat requests.
+  const a = alpha ? alphaSignup(raw) : raw;
   const cta = a.cta && alpha && hiddenInAlpha(a.cta.href) ? undefined : a.cta;
   return (
     <>

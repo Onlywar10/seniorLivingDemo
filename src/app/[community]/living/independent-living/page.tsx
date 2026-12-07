@@ -8,6 +8,8 @@ import { getCommunity } from "@/lib/community-server";
 import { firstName, keyPeople, livingCopy } from "@/data/communities/copy/living";
 import { bedLabel } from "@/components/plans/data";
 import { PageHero } from "@/components/PageHero";
+import { isAlpha } from "@/lib/demoMode";
+import { alphaHides } from "@/data/alphaScope";
 import { Icon } from "@/components/Icon";
 import { LivingTabs } from "@/components/brand/LivingTabs";
 import { TourBand } from "@/components/brand/TourBand";
@@ -32,6 +34,8 @@ const apartmentPhotos = [
 ];
 
 export default async function IndependentLiving() {
+  // Alpha (demo control): plans and prices without live availability counts.
+  const noAvail = (await isAlpha()) && alphaHides("site.plans.availability");
   const { t } = await getT();
   const c = await getCommunity();
   const { living, plans, pricing, site } = c;
@@ -122,7 +126,7 @@ export default async function IndependentLiving() {
                   <th scope="col">{t("Bed / bath")}</th>
                   <th scope="col">{t("Size")}</th>
                   <th scope="col">{t("From")}</th>
-                  <th scope="col">{t("Availability")}</th>
+                  {!noAvail && <th scope="col">{t("Availability")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -134,7 +138,7 @@ export default async function IndependentLiving() {
                     <td>{p.baths === null ? t(bedLabel(p)) : t(`${p.beds === 0 ? "Studio" : `${p.beds} bed`} · ${p.baths} bath`)}</td>
                     <td className="num">{p.sqft ? t(`${p.sqft.toLocaleString("en-US")} sq ft`) : "—"}</td>
                     <td className="num">{p.from ? t(`${money(p.from)}/mo`) : t("Call")}</td>
-                    <td>{p.available > 0 ? <span className="pill">{t(p.available === 1 ? "1 available" : `${p.available} available`)}</span> : <span className="pill pill-butter">{t(`Waitlist · ${p.waitlist}`)}</span>}</td>
+                    {!noAvail && <td>{p.available > 0 ? <span className="pill">{t(p.available === 1 ? "1 available" : `${p.available} available`)}</span> : <span className="pill pill-butter">{t(`Waitlist · ${p.waitlist}`)}</span>}</td>}
                   </tr>
                 ))}
               </tbody>

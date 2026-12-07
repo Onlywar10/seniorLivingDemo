@@ -17,6 +17,8 @@ export interface Club {
 }
 
 const COME = "Just come along. To hear about it each week, reply YES to the invite text.";
+/** The same, in alpha: no invite texts (demo control; see staff.calendar.invites in src/data/alphaScope.ts). */
+export const COME_ALPHA = "Just come along. It’s on the calendar every week.";
 
 export const clubs: Record<CommunitySlug, Club[]> = {
   "alder-bend": [

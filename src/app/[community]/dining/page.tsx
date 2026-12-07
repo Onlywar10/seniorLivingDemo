@@ -40,12 +40,16 @@ export default async function DiningPage() {
   // Each restaurant in its own shape, from the same menu the kitchen keeps in Menus: the cycle's lunch and dinner,
   // the chef's special, or the Perch's daily board. Holiday and theme menus only once they're approved.
   const board = menuBoard(c.slug);
+  // Alpha (demo control): a plain weekly menu, no cycle; holiday menus without seats or a waitlist.
+  const alpha = await isAlpha();
+  const noCycle = alpha && alphaHides("staff.menus.cycle");
+  const noMenuBookings = alpha && alphaHides("staff.menus.bookings");
   const shapeOn = (d: Date): Record<string, VenueShape> => Object.fromEntries(board.venues.map((v) => {
     if (v.template === "cycle" && v.cycle) {
       const w = cycleWeek(v.cycle, d);
       const day = v.cycle.days[w]?.[d.getUTCDay()] ?? [];
       return [v.venue.key, {
-        line: v.cycle.weeks > 1 ? `Cycle week ${w + 1} of ${v.cycle.weeks} · ${v.cycle.season} menu` : `${v.cycle.season} menu`,
+        line: noCycle ? "Weekly menu" : v.cycle.weeks > 1 ? `Cycle week ${w + 1} of ${v.cycle.weeks} · ${v.cycle.season} menu` : `${v.cycle.season} menu`,
         meals: v.meals.map((p) => {
           const m = day.find((x) => x.period === p.key);
           const items = (["entree", "alternate", "soup"] as const).flatMap((k) => (m?.courses[k] ? [{ course: courseLabels[k], name: m.courses[k]!.name, desc: k === "entree" ? m.courses[k]!.desc : undefined, tags: m.courses[k]!.tags }] : []));
@@ -137,7 +141,7 @@ export default async function DiningPage() {
           </div>
           <MenuBoard days={days} extra={tgDay} todayIso={todayIso} nowMin={nowMin} phone={site.phone} />
           {theme && (
-            <p className="din-theme"><Icon name="star" /> {t(theme.name)} · {t(dayShort(fromIso(theme.date)))} · {t(`${theme.venueName} is full, so text us to join the waitlist.`)}</p>
+            <p className="din-theme"><Icon name="star" /> {t(theme.name)} · {t(dayShort(fromIso(theme.date)))}{noMenuBookings ? "" : <> · {t(`${theme.venueName} is full, so text us to join the waitlist.`)}</>}</p>
           )}
         </div>
       </section>

@@ -233,6 +233,20 @@ const SIGNUP_EN = "Residents: reply YES to the invite text, or sign up with the 
 const SIGNUP_ES = "Residentes: respondan SÍ al mensaje de invitación o inscríbanse con el equipo de actividades. Familias: respondan a su mensaje de texto para pedir un lugar; primero lo consultamos con su residente.";
 const SIGNUP_ZH = "住户：回复邀请短信“YES”，或向活动团队报名。家属：回复短信即可为家人申请座位；我们会先征得住户同意。";
 
+/**
+ * Alpha (demo control): no invite texts and no family seat requests, so sign-up is with the team or from the weekly
+ * message (see site.events.reservations in src/data/alphaScope.ts). Swaps the sign-up line in an answer.
+ */
+const SIGNUP_ALPHA: [string, string][] = [
+  [SIGNUP_EN, "Residents: sign up with the activities team. Families: ask from your weekly message."],
+  [SIGNUP_ES, "Residentes: inscríbanse con el equipo de actividades. Familias: pregunten desde su mensaje semanal."],
+  [SIGNUP_ZH, "住户：请向活动团队报名。家属：请通过每周消息询问。"],
+];
+export function alphaSignup(a: Answer): Answer {
+  const fix = (x?: string) => (x === undefined ? x : SIGNUP_ALPHA.reduce((t, [beta, alpha]) => t.split(beta).join(alpha), x));
+  return { ...a, text: fix(a.text)!, after: fix(a.after) };
+}
+
 const evLine = (e: CalEvent, l: Lang, withDay = false): Line => {
   const room = l === "zh" && e.room ? tr(e.room) : e.room;
   const day = new Date(e.date + "T00:00:00Z");

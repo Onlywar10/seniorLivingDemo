@@ -6,7 +6,9 @@ import { getT } from "@/i18n/server";
 import "@/components/brand/brand.css";
 import "@/components/info/info.css";
 import { getCommunity } from "@/lib/community-server";
-import { clubs } from "@/data/communities/copy/clubs";
+import { COME_ALPHA, clubs } from "@/data/communities/copy/clubs";
+import { isAlpha } from "@/lib/demoMode";
+import { alphaHides } from "@/data/alphaScope";
 import type { CalEvent } from "@/data/shared";
 import { dayName, fmtTime, fromIso, iso, shortDate, today } from "@/lib/clock";
 import { PageHero } from "@/components/PageHero";
@@ -33,6 +35,8 @@ function pattern(evs: CalEvent[]): { days: string[]; time?: string } {
  * dates from the calendar. One page per community, with an anchor per club (/clubs#bridge).
  */
 export default async function ClubsPage() {
+  // Alpha (demo control): no invite texts to reply to, and no reserve lists: any club joined that way just says come along.
+  const noInvites = (await isAlpha()) && alphaHides("staff.calendar.invites");
   const { t } = await getT();
   const c = await getCommunity();
   const d = today();
@@ -78,7 +82,7 @@ export default async function ClubsPage() {
                     </div>
                     <div>
                       <dt><Icon name="check" /> {t("How to join")}</dt>
-                      <dd>{t(club.join)}{club.families && <span className="cl-fam"><Icon name="heart" /> {t("Families welcome")}</span>}</dd>
+                      <dd>{t(noInvites && /invite text/i.test(club.join) ? COME_ALPHA : club.join)}{club.families && <span className="cl-fam"><Icon name="heart" /> {t("Families welcome")}</span>}</dd>
                     </div>
                   </dl>
                   {evs.length > 0 && (

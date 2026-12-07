@@ -15,6 +15,8 @@ import { Monogram, PersonCard } from "@/components/brand/Monogram";
 import { WeekEvents } from "@/components/brand/WeekEvents";
 import { TourBand } from "@/components/brand/TourBand";
 import { Gallery } from "@/components/brand/Gallery";
+import { isAlpha } from "@/lib/demoMode";
+import { alphaHides } from "@/data/alphaScope";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -27,6 +29,8 @@ export async function generateMetadata(): Promise<Metadata> {
 const icon = (i: number) => (["sun", "pin", "music", "spark", "heart", "wand", "sparkle", "dumbbell"] as const)[i % 8];
 
 export default async function Fitness() {
+  // Alpha (demo control): residents sign up from Your week or with the team, not by replying to a text.
+  const noTextSignups = (await isAlpha()) && alphaHides("staff.calendar.textSignups");
   const { t } = await getT();
   const c = await getCommunity();
   const { fitness, instructors } = c;
@@ -153,7 +157,7 @@ export default async function Fitness() {
             <div className="sec-head">
               <p className="eyebrow">{t("This week")}</p>
               <h2 id="br-classes-h">{t("Fitness classes, next 7 days")}</h2>
-              <p>{t("Most classes are drop-in, no sign-up needed. For the rest, residents reply YES to the reminder text, or sign up with the activities team.")}</p>
+              <p>{t(noTextSignups ? "Most classes are drop-in, no sign-up needed. For the rest, residents sign up with the activities team." : "Most classes are drop-in, no sign-up needed. For the rest, residents reply YES to the reminder text, or sign up with the activities team.")}</p>
             </div>
             <Link className="btn btn-green" href="/calendar">
               <Icon name="calendar" /> {t("Full calendar")}

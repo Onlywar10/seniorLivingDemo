@@ -94,10 +94,13 @@ export default async function PlanPage({ params }: { params: Promise<{ code: str
               ) : (
                 <strong className="fp-price-req">{t("Price on request")}</strong>
               )}
-              <span className={`fp-badge fp-badge-${a.tone}`}>
-                <span className="fp-badge-dot" aria-hidden="true" />
-                {t(a.text)}
-              </span>
+              {/* Alpha: no live availability counts (site.plans.availability). */}
+              {!alpha && (
+                <span className={`fp-badge fp-badge-${a.tone}`}>
+                  <span className="fp-badge-dot" aria-hidden="true" />
+                  {t(a.text)}
+                </span>
+              )}
             </div>
           </div>
         </div>
